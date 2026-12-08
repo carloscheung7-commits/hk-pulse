@@ -9,7 +9,7 @@
 - **GCP Project / Region**: `project-39ceb9e0-80d4-403d-987` / `asia-east2` (must stay in Hong Kong so HK gov APIs respond fast without geo-throttling)
 - **Local Workspace Path**: `/Users/mac/.gemini/antigravity/scratch/hk-pulse`
 
-## 2. Current Status (Last Updated: `2026-12-08 23:45 HKT` by Carlos Cloud Telegram Bot)
+## 2. Current Status (Last Updated: `2026-12-09 HKT` by Codex)
 
 ### Completed Milestones
 1. **Multi-Source Keyless Aggregation (`app.py`)**
@@ -32,6 +32,11 @@
    - **Pending Verification & Deploy**: Pushed directly to `main` via GitHub API from Telegram Bot (no shell/gcloud runtime available in this environment). Next local session must `git pull`, run `python3 -m py_compile app.py` + `/api/history` & `/api/snapshot` checks, and redeploy Cloud Run (`gcloud run deploy hk-pulse --source=. --project=project-39ceb9e0-80d4-403d-987 --region=asia-east2 --allow-unauthenticated --quiet`).
 5. **Cloud Deployment & Cross-Agent Setup**
    - Deployed to Cloud Run (`hk-pulse`) and pushed to GitHub (`carloscheung7-commits/hk-pulse`) with `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `HANDOFF.md`.
+
+### Latest Change (2026-12-09 HKT — Codex)
+- Replaced the external CARTO raster basemap with a locally served Hong Kong-only atlas (`static/hong-kong-atlas.svg`), built from official HAD district boundaries and OSM/OpenFreeMap z11 roads, rail, parks, water and landuse. MapLibre retains the live district GeoJSON layers, red anomaly/amber warning fills, data hover popups, hospital/port/tunnel marker filters, and 3D district geometry. Updated camera to a north-up, lower-pitch atlas view.
+- Verification: Python source syntax check and `git diff --check` passed. Full `/api/snapshot` and interactive map runtime checks not yet run. GitHub push and Cloud Run deployment status to be recorded after sync.
+- Files changed: `static/index.html`, `static/hong-kong-atlas.svg`, `HANDOFF.md`.
 
 ### Known Gotchas (Do Not Break)
 - `ha.org.hk` returns `403` to default `Python-urllib` User-Agent — always keep a custom `User-Agent` header.

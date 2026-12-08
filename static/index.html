@@ -202,9 +202,9 @@
 
     /* MapLibre custom dark tooltip */
     .maplibregl-popup-content {
-      background: rgba(14, 19, 29, 0.96) !important;
+      background: rgba(27, 27, 48, 0.97) !important;
       color: var(--ink) !important;
-      border: 1px solid rgba(243, 241, 236, 0.22) !important;
+      border: 1px solid rgba(202, 192, 240, 0.35) !important;
       border-radius: 10px !important;
       padding: 12px 14px !important;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important;
@@ -688,37 +688,30 @@ function fmtNum(v, dec = 0) {
 function initMap() {
   const instantDarkStyle = {
     version: 8,
-    sources: {
-      "carto-dark": {
-        type: "raster",
-        tiles: [
-          "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-          "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-          "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
-        ],
-        tileSize: 256,
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
-      }
-    },
-    layers: [
-      { id: "bg", type: "background", paint: { "background-color": "#0b0e14" } },
-      { id: "carto-dark-layer", type: "raster", source: "carto-dark", minzoom: 0, maxzoom: 19 }
-    ]
+    sources: {},
+    layers: [{ id: "bg", type: "background", paint: { "background-color": "#302c51" } }],
   };
 
   mapInstance = new maplibregl.Map({
     container: "hkMap",
     style: instantDarkStyle,
-    center: [114.165, 22.345],
-    zoom: 10.35,
-    pitch: 52,
-    bearing: -14,
+    center: [114.16, 22.35],
+    zoom: 9.65,
+    pitch: 24,
+    bearing: 0,
     antialias: true,
   });
   mapInstance.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+  mapInstance.on("error", e => console.warn("Map resource:", e.error?.message || e));
 
   mapInstance.on("load", async () => {
     mapLoaded = true;
+    mapInstance.addSource("hk-atlas", {
+      type: "image",
+      url: "/static/hong-kong-atlas.svg",
+      coordinates: [[113.7999705, 22.5841512], [114.5196031, 22.5841512], [114.5196031, 22.1208555], [113.7999705, 22.1208555]],
+    });
+    mapInstance.addLayer({ id: "hk-atlas", type: "raster", source: "hk-atlas", paint: { "raster-opacity": 1, "raster-fade-duration": 0 } });
     try {
       const resp = await fetch("/static/hk_districts.geojson");
       geoDataCache = await resp.json();
@@ -741,7 +734,7 @@ function setLayerFilter(kind) {
 
 function resetMapView() {
   if (!mapInstance) return;
-  mapInstance.flyTo({ center: [114.165, 22.345], zoom: 10.35, pitch: 52, bearing: -14, duration: 900 });
+  mapInstance.flyTo({ center: [114.16, 22.35], zoom: 9.65, pitch: 24, bearing: 0, duration: 900 });
 }
 
 function buildDistrictHtml(p) {
@@ -846,7 +839,7 @@ function renderMapData(data) {
         ],
         "fill-extrusion-height": ["get", "height_m"],
         "fill-extrusion-base": 0,
-        "fill-extrusion-opacity": 0.78,
+        "fill-extrusion-opacity": 0.72,
       },
     });
     mapInstance.addLayer({
