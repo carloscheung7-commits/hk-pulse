@@ -35,7 +35,7 @@
 
 ### Latest Change (2026-12-09 HKT — Codex)
 - Replaced the external CARTO raster basemap with a locally served Hong Kong-only atlas (`static/hong-kong-atlas.svg`), built from official HAD district boundaries and OSM/OpenFreeMap z11 roads, rail, parks, water and landuse. MapLibre retains the live district GeoJSON layers, red anomaly/amber warning fills, data hover popups, hospital/port/tunnel marker filters, and 3D district geometry. Updated camera to a north-up, lower-pitch atlas view.
-- Verification: Python source syntax check and `git diff --check` passed. Full `/api/snapshot` and interactive map runtime checks not yet run. GitHub push and Cloud Run deployment status to be recorded after sync.
+- Verification: `app.py` syntax and `git diff --check` passed; production `/api/snapshot` returned 18 districts and 29 markers, and `/static/hong-kong-atlas.svg` returned HTTP 200. Deployed Cloud Run revision `hk-pulse-00002-sn8` (100% traffic) in `asia-east2` on 2026-12-09 HKT.
 - Files changed: `static/index.html`, `static/hong-kong-atlas.svg`, `HANDOFF.md`.
 
 ### Known Gotchas (Do Not Break)
