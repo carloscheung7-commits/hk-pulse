@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>香港實時運行與統計觀測站</title>
+  <link rel="stylesheet" href="/static/vendor/maplibre-gl.css" />
+  <script src="/static/vendor/maplibre-gl.js"></script>
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <style>
+    /* hallmark: custom · idea: "Hong Kong cartographic telemetry observatory" · paper: #0b0e14 · ink: #f3f1ec · accent: #2dd4bf · danger: #ef4444 */
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-elevated: #192030;
+      --ink: #f3f1ec;
+      --muted: #9aa4b5;
+      --border: rgba(243, 241, 236, 0.12);
+      --accent: #2dd4bf;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Helvetica Neue", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      overflow-x: clip;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: grid;
+      gap: 20px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .timestamp {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--ink);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    button:hover { border-color: rgba(243, 241, 236, 0.35); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button.primary {
+      background: var(--accent);
+      color: #071312;
+      border-color: transparent;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #5eead4; }
+    button.active-tab {
+      background: rgba(45, 212, 191, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Z-score anomaly strip */
+    .z-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 900px) { .z-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .z-strip { grid-template-columns: minmax(0, 1fr); } }
+
+    .z-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .z-item.is-alert { border-color: rgba(239, 68, 68, 0.65); background: rgba(239, 68, 68, 0.09); }
+    .z-item.is-warn { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); }
+    .z-name { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+    .z-status { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .z-val { font-family: var(--font-mono); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .is-alert .z-val { color: var(--danger); }
+    .is-warn .z-val { color: var(--warn); }
+    .is-normal .z-val { color: var(--accent); }
+
+    /* 3D Map Hero Section */
+    .map-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 540px auto;
+    }
+    @media (max-width: 768px) { .map-shell { grid-template-rows: auto 420px auto; } }
+
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .map-toolbar h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .map-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .map-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    #hkMap { width: 100%; height: 100%; }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+    }
+    .swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+
+    /* MapLibre custom dark tooltip */
+    .maplibregl-popup-content {
+      background: rgba(14, 19, 29, 0.96) !important;
+      color: var(--ink) !important;
+      border: 1px solid rgba(243, 241, 236, 0.22) !important;
+      border-radius: 10px !important;
+      padding: 12px 14px !important;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important;
+      font-family: var(--font-sans) !important;
+      min-width: 230px;
+    }
+    .maplibregl-popup-tip { display: none !important; }
+    .tip-title { font-size: 0.9375rem; font-weight: 700; margin-bottom: 6px; color: var(--ink); }
+    .tip-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8125rem;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(243, 241, 236, 0.08);
+    }
+    .tip-row:last-child { border-bottom: none; }
+    .tip-label { color: var(--muted); }
+    .tip-val { font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .tip-danger { color: var(--danger); }
+    .tip-ok { color: var(--accent); }
+    .tip-warn { color: var(--warn); }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 1024px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .kpi-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+    .kpi-figure {
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .kpi-foot {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Charts Row */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 960px) { .charts-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .chart-box { height: 240px; position: relative; }
+    .band-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-elevated);
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+    }
+    .band-fill {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(45, 212, 191, 0.45), rgba(245, 158, 11, 0.35), rgba(239, 68, 68, 0.5));
+    }
+    .band-dot {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ink);
+    }
+
+    /* Bottom Tables */
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 1024px) { .details-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .list-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(243, 241, 236, 0.07);
+      font-size: 0.8125rem;
+    }
+    .list-row:last-child { border-bottom: none; }
+    .scroll-list { max-height: 290px; overflow-y: auto; padding-right: 4px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>香港實時運行與統計觀測站</h1>
+        <p>直連金管局、入境處、運輸署、港鐵、天文台、環保署及醫管局開放數據</p>
+      </div>
+      <div class="actions">
+        <span id="updatedAt" class="timestamp">正在連線官方數據源...</span>
+        <button class="primary" onclick="loadSnapshot()">立即更新</button>
+      </div>
+    </header>
+
+    <section class="z-strip" id="zSignals" aria-label="統計異常偵測">
+      <div class="z-item is-normal"><div><div class="z-name">計算中</div><div class="z-status">比對過去 90 日分佈</div></div><div class="z-val">--</div></div>
+    </section>
+
+    <!-- 3D Map Hero -->
+    <section class="map-shell" aria-label="香港 3D 實時數據地圖">
+      <div class="map-toolbar">
+        <h2>香港十八區 3D 實時負荷與異常觀測地圖（滑鼠移至分區、醫院、口岸或隧道即可讀取數據）</h2>
+        <div class="map-controls">
+          <button id="btnFilterAll" class="active-tab" onclick="setLayerFilter('all')">全部圖層</button>
+          <button id="btnFilterHospital" onclick="setLayerFilter('hospital')">急症室醫療</button>
+          <button id="btnFilterPort" onclick="setLayerFilter('port')">出入境口岸</button>
+          <button id="btnFilterTunnel" onclick="setLayerFilter('tunnel')">過海隧道</button>
+          <button onclick="resetMapView()">重置 3D 視角</button>
+        </div>
+      </div>
+      <div class="map-canvas-wrap">
+        <div id="hkMap"></div>
+      </div>
+      <div class="map-legend">
+        <div class="legend-items">
+          <span><i class="swatch" style="background:#ef4444"></i>異常高壓區（急症輪候 ≥ 4 小時、Z ≥ 1.0 或口岸／隧道擠塞）</span>
+          <span><i class="swatch" style="background:#f59e0b"></i>偏高關注區（急症輪候 2–4 小時）</span>
+          <span><i class="swatch" style="background:#1e3a4c"></i>常態區間（3D 高度代表該區實時醫療與環境複合負荷）</span>
+        </div>
+        <span id="anomalyCount" class="timestamp">異常區域掃描中...</span>
+      </div>
+    </section>
+
+    <!-- KPI Grid -->
+    <section class="kpi-grid">
+      <article class="panel">
+        <div class="panel-head"><span>銀行體系總結餘（資金水位）</span><span id="capDate" class="timestamp">--</span></div>
+        <div id="aggBalance" class="kpi-figure">--</div>
+        <div id="aggBalanceStat" class="kpi-sub">--</div>
+        <div class="kpi-foot">
+          <span>1M HIBOR: <strong id="hibor1m">--</strong></span>
+          <span>隔夜: <strong id="hiborOn">--</strong></span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><span>全港單日出入境總人次</span><span id="immDate" class="timestamp">--</span></div>
+        <div id="totalCrossings" class="kpi-figure">--</div>
+        <div id="crossingStat" class="kpi-sub">--</div>
+        <div class="kpi-foot">
+          <span>港人淨流出: <strong id="hkNetOut">--</strong></span>
+          <span>訪客入境: <strong id="visIn">--</strong></span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><span>主要幹道平均車速</span><span class="timestamp">即時</span></div>
+        <div id="avgSpeed" class="kpi-figure">--</div>
+        <div id="carparkSummary" class="kpi-sub">--</div>
+        <div class="kpi-foot">
+          <span>紅隧 <strong id="chtEta">--</strong></span>
+          <span>東隧 <strong id="ehtEta">--</strong></span>
+          <span>西隧 <strong id="whtEta">--</strong></span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><span>天氣環境與急症室負荷</span><span id="warnBadge" class="timestamp">--</span></div>
+        <div class="kpi-figure"><span id="tempVal">--</span> <span id="aqhiVal" style="font-size:0.875rem;color:var(--muted)">AQHI --</span></div>
+        <div id="aedSummary" class="kpi-sub">--</div>
+        <div class="kpi-foot">
+          <span>濕度: <strong id="humVal">--</strong></span>
+          <span>最大雨量: <strong id="rainVal">--</strong></span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Charts -->
+    <section class="charts-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <strong style="color:var(--ink);font-size:0.9375rem">資金進出口與拆息（近 90 交易日）</strong>
+          <span id="capCorr" class="timestamp"></span>
+        </div>
+        <div class="chart-box"><canvas id="capitalChart"></canvas></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--muted)">
+          <span>強方 7.75</span>
+          <span class="timestamp">現貨 USD/HKD：<strong id="usdSpot" style="color:var(--ink)">--</strong></span>
+          <span>弱方 7.85</span>
+        </div>
+        <div class="band-bar"><div class="band-fill"></div><div id="fxMarker" class="band-dot" style="left:50%"></div></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <strong style="color:var(--ink);font-size:0.9375rem">出入境人流統計分析（近 90 日）</strong>
+          <span id="immCorr" class="timestamp"></span>
+        </div>
+        <div class="chart-box"><canvas id="immChart"></canvas></div>
+        <div id="wkCompare" class="kpi-foot" style="border-top:1px solid var(--border);padding-top:8px"></div>
+      </article>
+    </section>
+
+    <!-- Bottom Details -->
+    <section class="details-grid">
+      <article class="panel">
+        <div class="panel-head"><strong style="color:var(--ink);font-size:0.9375rem">主要走廊車速與港鐵班次</strong></div>
+        <div id="corridorList"></div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:6px">轉乘樞紐下一班車（分鐘）</div>
+          <div id="mtrList" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><strong style="color:var(--ink);font-size:0.9375rem">主要管制站流量與排隊</strong></div>
+        <div id="portList" class="scroll-list"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <strong style="color:var(--ink);font-size:0.9375rem">公立醫院急症室實時輪候</strong>
+          <span id="aedStatsTag" class="timestamp"></span>
+        </div>
+        <div id="aedList" class="scroll-list"></div>
+      </article>
+    </section>
+  </main>
+
+<script>
+let mapInstance = null;
+let mapLoaded = false;
+let geoDataCache = null;
+let latestSnapshot = null;
+let activeFilter = "all";
+let hoveredDistrictId = null;
+let capChart = null;
+let immChart = null;
+
+const hoverPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: "300px" });
+
+function fmtNum(v, dec = 0) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
+  return Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function initMap() {
+  const instantDarkStyle = {
+    version: 8,
+    sources: {
+      "carto-dark": {
+        type: "raster",
+        tiles: [
+          "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+          "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+          "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
+        ],
+        tileSize: 256,
+        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      }
+    },
+    layers: [
+      { id: "bg", type: "background", paint: { "background-color": "#0b0e14" } },
+      { id: "carto-dark-layer", type: "raster", source: "carto-dark", minzoom: 0, maxzoom: 19 }
+    ]
+  };
+
+  mapInstance = new maplibregl.Map({
+    container: "hkMap",
+    style: instantDarkStyle,
+    center: [114.165, 22.345],
+    zoom: 10.35,
+    pitch: 52,
+    bearing: -14,
+    antialias: true,
+  });
+  mapInstance.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+
+  mapInstance.on("load", async () => {
+    mapLoaded = true;
+    try {
+      const resp = await fetch("/static/hk_districts.geojson");
+      geoDataCache = await resp.json();
+      // Assign numeric IDs for feature-state hover highlight
+      geoDataCache.features.forEach((f, idx) => { f.id = idx + 1; });
+      if (latestSnapshot) renderMapData(latestSnapshot);
+    } catch (e) {
+      console.error("Failed to load HK districts GeoJSON:", e);
+    }
+  });
+}
+
+function setLayerFilter(kind) {
+  activeFilter = kind;
+  ["All", "Hospital", "Port", "Tunnel"].forEach(k => {
+    const btn = document.getElementById("btnFilter" + k);
+    if (btn) btn.classList.toggle("active-tab", k.toLowerCase() === kind);
+  });
+  if (latestSnapshot && mapLoaded) renderMapData(latestSnapshot);
+}
+
+function resetMapView() {
+  if (!mapInstance) return;
+  mapInstance.flyTo({ center: [114.165, 22.345], zoom: 10.35, pitch: 52, bearing: -14, duration: 900 });
+}
+
+function buildDistrictHtml(p) {
+  const badge = p.anomaly
+    ? '<span class="tip-danger">異常高壓</span>'
+    : (p.aed_minutes >= 120 ? '<span class="tip-warn">偏高關注</span>' : '<span class="tip-ok">常態運行</span>');
+  return `
+    <div class="tip-title">${p.district} ${badge}</div>
+    <div class="tip-row"><span class="tip-label">區內急症室</span><span class="tip-val">${p.hospital_name}</span></div>
+    <div class="tip-row"><span class="tip-label">急症室中位輪候</span><span class="tip-val ${p.anomaly ? "tip-danger" : "tip-ok"}">${p.aed_wait}</span></div>
+    <div class="tip-row"><span class="tip-label">95% 最長輪候</span><span class="tip-val">${p.aed_p95}</span></div>
+    <div class="tip-row"><span class="tip-label">全港醫院 Z-Score</span><span class="tip-val">${p.z_score >= 0 ? "+" : ""}${p.z_score}</span></div>
+    <div class="tip-row"><span class="tip-label">氣溫 / AQHI</span><span class="tip-val">${p.temp_c ?? "--"}°C / ${p.aqhi ?? "--"} (${p.aqhi_risk})</span></div>
+  `;
+}
+
+function buildMarkerHtml(p) {
+  if (p.kind === "hospital") {
+    const cls = p.anomaly ? "tip-danger" : (p.minutes >= 120 ? "tip-warn" : "tip-ok");
+    return `
+      <div class="tip-title">${p.name}</div>
+      <div class="tip-row"><span class="tip-label">所屬分區</span><span class="tip-val">${p.district}</span></div>
+      <div class="tip-row"><span class="tip-label">急症室實時輪候</span><span class="tip-val ${cls}">${p.t45p50}</span></div>
+      <div class="tip-row"><span class="tip-label">95% 輪候上限</span><span class="tip-val">${p.t45p95}</span></div>
+      <div class="tip-row"><span class="tip-label">統計異常度</span><span class="tip-val ${cls}">Z = ${p.z_score >= 0 ? "+" : ""}${p.z_score}</span></div>
+    `;
+  }
+  if (p.kind === "port") {
+    return `
+      <div class="tip-title">${p.name}管制站</div>
+      <div class="tip-row"><span class="tip-label">單日總過關人次</span><span class="tip-val">${fmtNum(p.total_crossings)}</span></div>
+      <div class="tip-row"><span class="tip-label">實時入境排隊</span><span class="tip-val ${p.arr_queue > 0 ? "tip-danger" : "tip-ok"}">${p.arr_queue}</span></div>
+      <div class="tip-row"><span class="tip-label">實時出境排隊</span><span class="tip-val ${p.dep_queue > 0 ? "tip-danger" : "tip-ok"}">${p.dep_queue}</span></div>
+    `;
+  }
+  return `
+    <div class="tip-title">${p.name}</div>
+    <div class="tip-row"><span class="tip-label">過海預計時間</span><span class="tip-val ${p.anomaly ? "tip-danger" : "tip-ok"}">${p.eta_min ?? "--"} 分鐘</span></div>
+    <div class="tip-row"><span class="tip-label">路段狀態</span><span class="tip-val">${p.anomaly ? "車多擠塞" : "行車暢順"}</span></div>
+  `;
+}
+
+function renderMapData(data) {
+  if (!mapLoaded || !geoDataCache) return;
+  const mapPayload = data.map || {};
+  const distStats = mapPayload.districts || {};
+
+  // Enrich district GeoJSON features
+  let anomCount = 0;
+  const enrichedFeatures = geoDataCache.features.map(f => {
+    const dName = f.properties["地區"];
+    const st = distStats[dName] || {};
+    if (st.anomaly) anomCount += 1;
+    let color = "#1e3a4c";
+    if (st.anomaly) color = "#ef4444";
+    else if ((st.aed_minutes || 0) >= 120) color = "#d97706";
+    else if ((st.aed_minutes || 0) > 0) color = "#0f766e";
+    return {
+      ...f,
+      properties: {
+        ...f.properties,
+        district: dName,
+        hospital_name: st.hospital_name || "區內無急症醫院",
+        aed_wait: st.aed_wait || "--",
+        aed_p95: st.aed_p95 || "--",
+        aed_minutes: st.aed_minutes || 0,
+        z_score: st.z_score || 0,
+        temp_c: st.temp_c ?? "--",
+        aqhi: st.aqhi ?? "--",
+        aqhi_risk: st.aqhi_risk || "--",
+        anomaly: Boolean(st.anomaly),
+        height_m: st.height_m || 400,
+        fill_color: color,
+      },
+    };
+  });
+  document.getElementById("anomalyCount").textContent = `目前共偵測 ${anomCount} 個異常高壓分區`;
+
+  const districtFc = { type: "FeatureCollection", features: enrichedFeatures };
+  const filteredMarkers = (mapPayload.markers || []).filter(m => activeFilter === "all" || m.kind === activeFilter);
+  const markerFc = {
+    type: "FeatureCollection",
+    features: filteredMarkers.map((m, i) => ({
+      type: "Feature",
+      id: i + 1,
+      geometry: { type: "Point", coordinates: [m.lng, m.lat] },
+      properties: m,
+    })),
+  };
+
+  if (!mapInstance.getSource("hk-districts")) {
+    mapInstance.addSource("hk-districts", { type: "geojson", data: districtFc });
+    mapInstance.addLayer({
+      id: "hk-districts-3d",
+      type: "fill-extrusion",
+      source: "hk-districts",
+      paint: {
+        "fill-extrusion-color": [
+          "case",
+          ["boolean", ["feature-state", "hover"], false],
+          ["case", ["==", ["get", "anomaly"], true], "#ff7b7b", "#5eead4"],
+          ["get", "fill_color"],
+        ],
+        "fill-extrusion-height": ["get", "height_m"],
+        "fill-extrusion-base": 0,
+        "fill-extrusion-opacity": 0.78,
+      },
+    });
+    mapInstance.addLayer({
+      id: "hk-districts-outline",
+      type: "line",
+      source: "hk-districts",
+      paint: {
+        "line-color": [
+          "case",
+          ["boolean", ["feature-state", "hover"], false],
+          "#f3f1ec",
+          "rgba(243,241,236,0.28)",
+        ],
+        "line-width": [
+          "case",
+          ["boolean", ["feature-state", "hover"], false],
+          2.5,
+          1,
+        ],
+      },
+    });
+
+    mapInstance.addSource("hk-markers", { type: "geojson", data: markerFc });
+    mapInstance.addLayer({
+      id: "hk-markers-halo",
+      type: "circle",
+      source: "hk-markers",
+      filter: ["==", ["get", "anomaly"], true],
+      paint: {
+        "circle-radius": 15,
+        "circle-color": "rgba(239, 68, 68, 0.28)",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#ef4444",
+      },
+    });
+    mapInstance.addLayer({
+      id: "hk-markers-dot",
+      type: "circle",
+      source: "hk-markers",
+      paint: {
+        "circle-radius": ["case", ["==", ["get", "anomaly"], true], 7.5, 6],
+        "circle-color": [
+          "case",
+          ["==", ["get", "anomaly"], true], "#ef4444",
+          ["==", ["get", "kind"], "hospital"], "#2dd4bf",
+          ["==", ["get", "kind"], "port"], "#fbbf24",
+          "#60a5fa",
+        ],
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0b0e14",
+      },
+    });
+
+    // Hover interactions: markers take precedence over district polygons
+    mapInstance.on("mousemove", "hk-markers-dot", e => {
+      mapInstance.getCanvas().style.cursor = "pointer";
+      const feat = e.features && e.features[0];
+      if (!feat) return;
+      hoverPopup.setLngLat(feat.geometry.coordinates).setHTML(buildMarkerHtml(feat.properties)).addTo(mapInstance);
+    });
+    mapInstance.on("mouseleave", "hk-markers-dot", () => {
+      mapInstance.getCanvas().style.cursor = "";
+    });
+
+    mapInstance.on("mousemove", "hk-districts-3d", e => {
+      const markerHits = mapInstance.queryRenderedFeatures(e.point, { layers: ["hk-markers-dot"] });
+      if (markerHits.length > 0) return;
+      mapInstance.getCanvas().style.cursor = "pointer";
+      const feat = e.features && e.features[0];
+      if (!feat) return;
+      if (hoveredDistrictId !== null) {
+        mapInstance.setFeatureState({ source: "hk-districts", id: hoveredDistrictId }, { hover: false });
+      }
+      hoveredDistrictId = feat.id;
+      mapInstance.setFeatureState({ source: "hk-districts", id: hoveredDistrictId }, { hover: true });
+      hoverPopup.setLngLat(e.lngLat).setHTML(buildDistrictHtml(feat.properties)).addTo(mapInstance);
+    });
+    mapInstance.on("mouseleave", "hk-districts-3d", () => {
+      mapInstance.getCanvas().style.cursor = "";
+      if (hoveredDistrictId !== null) {
+        mapInstance.setFeatureState({ source: "hk-districts", id: hoveredDistrictId }, { hover: false });
+        hoveredDistrictId = null;
+      }
+      hoverPopup.remove();
+    });
+  } else {
+    mapInstance.getSource("hk-districts").setData(districtFc);
+    mapInstance.getSource("hk-markers").setData(markerFc);
+  }
+}
+
+async function loadSnapshot() {
+  try {
+    const res = await fetch("/api/snapshot");
+    const data = await res.json();
+    latestSnapshot = data;
+    document.getElementById("updatedAt").textContent = "更新於 " + (data.generated_at_hk || "");
+    renderMapData(data);
+
+    // Z-Score Strip
+    document.getElementById("zSignals").innerHTML = (data.z_signals || []).map(s => {
+      const az = Math.abs(Number(s.z) || 0);
+      const cls = az >= 2 ? "is-alert" : (az >= 1 ? "is-warn" : "is-normal");
+      return `
+        <div class="z-item ${cls}">
+          <div><div class="z-name">${s.name}</div><div class="z-status">${s.status}</div></div>
+          <div class="z-val">Z=${s.z >= 0 ? "+" : ""}${s.z}</div>
+        </div>
+      `;
+    }).join("");
+
+    // Capital
+    const cap = data.capital || {};
+    const cStats = cap.stats || {};
+    if (cap.ok) {
+      document.getElementById("capDate").textContent = cap.latest_date || "";
+      const bal = cStats.aggregate_balance || {};
+      const h1 = cStats.hibor_1m || {};
+      const hon = cStats.hibor_overnight || {};
+      document.getElementById("aggBalance").textContent = fmtNum((bal.latest || 0) / 100, 1) + " 億 HKD";
+      document.getElementById("aggBalanceStat").textContent = `90日均值 ${fmtNum((bal.mean || 0) / 100, 1)}億 / 第 ${bal.percentile ?? "--"} 百分位`;
+      document.getElementById("hibor1m").textContent = fmtNum(h1.latest, 2) + "%";
+      document.getElementById("hiborOn").textContent = fmtNum(hon.latest, 2) + "%";
+      document.getElementById("capCorr").textContent = `r(1M HIBOR, 港匯)=${cStats.corr_hibor1m_twi ?? "--"}`;
+      if (cap.fx) {
+        document.getElementById("usdSpot").textContent = fmtNum(cap.fx.usd, 4);
+        document.getElementById("fxMarker").style.left = `${cap.fx.band_position_pct}%`;
+      }
+      const ctx1 = document.getElementById("capitalChart").getContext("2d");
+      if (capChart) capChart.destroy();
+      capChart = new Chart(ctx1, {
+        type: "line",
+        data: {
+          labels: (cap.dates || []).map(d => d.slice(5)),
+          datasets: [
+            { label: "總結餘 (億 HKD)", data: (cap.aggregate_balance_hkd_m || []).map(x => Number((x / 100).toFixed(2))), borderColor: "#2dd4bf", backgroundColor: "rgba(45,212,191,0.12)", fill: true, tension: 0.25, pointRadius: 0, yAxisID: "y" },
+            { label: "1M HIBOR (%)", data: cap.hibor_1m || [], borderColor: "#f59e0b", borderDash: [4, 3], tension: 0.25, pointRadius: 0, yAxisID: "y1" },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
+            y: { position: "left", ticks: { color: "#2dd4bf" }, grid: { color: "rgba(243,241,236,0.06)" } },
+            y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } },
+          },
+        },
+      });
+    }
+
+    // Immigration
+    const imm = data.immigration || {};
+    const iStats = imm.stats || {};
+    if (imm.ok) {
+      document.getElementById("immDate").textContent = imm.latest_date || "";
+      const totS = iStats.total_crossings || {};
+      const hkS = iStats.hk_net_outflow || {};
+      const visS = iStats.visitor_inflow || {};
+      document.getElementById("totalCrossings").textContent = fmtNum(totS.latest) + " 人次";
+      document.getElementById("crossingStat").textContent = `7日均線 ${fmtNum(totS.ma7)} / 第 ${totS.percentile ?? "--"} 百分位`;
+      document.getElementById("hkNetOut").textContent = (hkS.latest >= 0 ? "+" : "") + fmtNum(hkS.latest);
+      document.getElementById("visIn").textContent = fmtNum(visS.latest);
+      document.getElementById("immCorr").textContent = `r(港人淨出, 訪客入)=${iStats.corr_hk_out_vis_in ?? "--"}`;
+      document.getElementById("wkCompare").innerHTML = `<span>平日均 ${fmtNum(iStats.weekday_avg)}</span><span>週末均 ${fmtNum(iStats.weekend_avg)}</span><span>30日線 ${fmtNum(totS.ma30)}</span>`;
+
+      const ctx2 = document.getElementById("immChart").getContext("2d");
+      if (immChart) immChart.destroy();
+      immChart = new Chart(ctx2, {
+        type: "bar",
+        data: {
+          labels: (imm.dates || []).map(d => d.slice(5)),
+          datasets: [
+            { label: "港人淨出境", data: imm.hk_net_outflow || [], backgroundColor: (imm.hk_net_outflow || []).map(v => v >= 0 ? "rgba(245,158,11,0.72)" : "rgba(45,212,191,0.72)") },
+            { label: "訪客總入境", data: imm.visitor_inflow || [], type: "line", borderColor: "#2dd4bf", tension: 0.25, pointRadius: 0 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
+            y: { ticks: { color: "#9aa4b5" }, grid: { color: "rgba(243,241,236,0.06)" } },
+          },
+        },
+      });
+
+      const qMap = {};
+      (imm.live_queues || []).forEach(q => { qMap[q.name] = q; });
+      document.getElementById("portList").innerHTML = (imm.top_ports || []).map(p => {
+        const q = qMap[p.port];
+        const qTag = q ? `<span style="color:var(--accent);font-size:0.75rem;margin-left:6px">入:${q.arr_queue} 出:${q.dep_queue}</span>` : "";
+        return `<div class="list-row"><span>${p.port}${qTag}</span><span class="timestamp">${fmtNum(p.total)} 人</span></div>`;
+      }).join("");
+    }
+
+    // Traffic
+    const tr = data.traffic || {};
+    document.getElementById("avgSpeed").textContent = tr.avg_speed_kmh ? `${tr.avg_speed_kmh} km/h` : "--";
+    const cp = tr.carparks || {};
+    document.getElementById("carparkSummary").textContent = cp.parks_reporting ? `${cp.parks_reporting} 場剩 ${fmtNum(cp.total_vacancies)} 車位 (滿場 ${cp.full_rate_pct}%)` : "--";
+    const tun = tr.tunnels || {};
+    document.getElementById("chtEta").textContent = tun["紅隧 (CHT)"] ? `${tun["紅隧 (CHT)"]}m` : "--";
+    document.getElementById("ehtEta").textContent = tun["東隧 (EHT)"] ? `${tun["東隧 (EHT)"]}m` : "--";
+    document.getElementById("whtEta").textContent = tun["西隧 (WHT)"] ? `${tun["西隧 (WHT)"]}m` : "--";
+    document.getElementById("corridorList").innerHTML = (tr.corridors || []).map(c => `<div class="list-row"><span>${c.name}</span><span class="timestamp">${c.speed_text || "--"} (${c.eta || "--"})</span></div>`).join("");
+    document.getElementById("mtrList").innerHTML = (tr.mtr || []).map(m => `<div class="list-row" style="padding:4px 8px;background:var(--surface-elevated);border-radius:6px;border-bottom:none"><span>${m.label}</span><span class="timestamp">${m.next_up_min ?? "-"}/${m.next_down_min ?? "-"}m</span></div>`).join("");
+
+    // Weather & AED
+    const wx = data.weather || {};
+    document.getElementById("tempVal").textContent = wx.temp_c !== undefined ? `${wx.temp_c}°C` : "--";
+    document.getElementById("humVal").textContent = wx.humidity !== undefined ? `${wx.humidity}%` : "--";
+    document.getElementById("rainVal").textContent = wx.max_rainfall_mm !== undefined ? `${wx.max_rainfall_mm} mm` : "--";
+    document.getElementById("aqhiVal").textContent = wx.aqhi_mean !== undefined ? `AQHI ${wx.aqhi_mean}` : "AQHI --";
+    document.getElementById("warnBadge").textContent = (wx.warnings || []).length ? wx.warnings.map(w => w.name).join(" ") : "無警告";
+
+    const aed = data.aed || {};
+    const aStats = aed.stats || {};
+    document.getElementById("aedSummary").textContent = aStats.median_min !== undefined ? `急症室中位輪候 ${aStats.median_min} 分鐘 (σ=${aStats.stdev_min})` : "--";
+    document.getElementById("aedStatsTag").textContent = aStats.mean_min !== undefined ? `均值 ${aStats.mean_min}m` : "";
+    document.getElementById("aedList").innerHTML = (aed.hospitals || []).map(h => {
+      const m = h.minutes || 0;
+      const col = m >= 240 ? "var(--danger)" : (m >= 120 ? "var(--warn)" : "var(--accent)");
+      return `<div class="list-row"><span>${h.name}</span><span class="timestamp" style="color:${col};font-weight:600">${h.t45p50 || "--"}</span></div>`;
+    }).join("");
+  } catch (err) {
+    console.error("Snapshot error:", err);
+  }
+}
+
+initMap();
+loadSnapshot();
+setInterval(loadSnapshot, 60000);
+</script>
+</body>
+</html>

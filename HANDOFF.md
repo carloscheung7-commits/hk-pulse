@@ -1,0 +1,41 @@
+# HK Pulse — Project Handoff & Live State (`HANDOFF.md`)
+
+> **Rule for all AI Agents (Codex, Antigravity, Claude Code, Cursor, Telegram Bot):**
+> Read this file before starting work, and update it before finishing your session.
+
+## 1. Live Cloud & Repo Endpoints
+- **Production URL (Cloud Run)**: `https://hk-pulse-475653816981.us-central1.run.app`
+- **GitHub Repository**: `https://github.com/carloscheung7-commits/hk-pulse` (`main` branch)
+- **GCP Project / Region**: `project-39ceb9e0-80d4-403d-987` / `us-central1`
+- **Local Workspace Path**: `/Users/mac/.gemini/antigravity/scratch/hk-pulse`
+
+## 2. Current Status (Last Updated: `2026-12-08 23:29 HKT` by Antigravity)
+
+### Completed Milestones
+1. **Multi-Source Keyless Aggregation (`app.py`)**
+   - Concurrent `httpx.AsyncClient` fetchers with TTL caching (`60s` traffic, `120s` weather, `180s` AED, `600s` HKMA/ImmD) and startup background cache pre-warmer (`lifespan`).
+   - Integrated 7 official HK public sources:
+     - **HKMA**: 90-day Aggregate Balance, 1M & Overnight HIBOR, TWI, USD/HKD spot inside `7.75–7.85` band.
+     - **ImmD**: Daily passenger traffic CSV (`2021`–present) + live land border queues (`CPQueueTimeR.json`).
+     - **Transport Dept / MTR**: TDAS live corridor speeds & tunnel ETAs (紅隧/東隧/西隧), Carpark vacancy, MTR Next Train.
+     - **HKO / EPD / HA**: Live temperature, warnings, AQHI, and 18-hospital AED wait times (`aedwtdata2-tc.json`).
+2. **Statistical Engine (`app.py`)**
+   - Computes 90-day **Z-Score**, **Percentile Rank**, **MA7 / MA30**, **OLS Trend Slope**, **Weekday vs Weekend comparison**, and **Pearson Correlation ($r$)**.
+   - Composite anomaly strip highlights `|Z| ≥ 2` signals (e.g., 1M HIBOR `Z = +3.142` as of `2026-12-08`).
+3. **3D Hong Kong Map & Hallmark UI (`static/index.html`)**
+   - Built with MapLibre GL JS v4.7.1 + Chart.js v4.4.3 (localized in `static/vendor/` for `<10ms` load) + official 18-district GeoJSON (`static/hk_districts.geojson`).
+   - 3D extruded districts colored by anomaly/stress level (red = anomalous high-pressure district, amber = elevated, teal = normal) with hover tooltips for every district, 18 AED hospitals, border ports, and cross-harbour tunnels.
+   - Styled under `Nutlope/hallmark` Floor constraints (`:root` tokens, no emojis as icons, no purple-blue gradients, `overflow-x: clip`, `:focus-visible`).
+4. **Cloud Deployment & Cross-Agent Setup**
+   - Deployed to Cloud Run (`hk-pulse`) and pushed to GitHub (`carloscheung7-commits/hk-pulse`) with `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `HANDOFF.md`.
+
+### Known Gotchas (Do Not Break)
+- `ha.org.hk` returns `403` to default `Python-urllib` User-Agent — always keep a custom `User-Agent` header.
+- MapLibre `fill-extrusion-opacity` does **not** support `feature-state` data expressions; keep opacity constant (`0.78`) and apply hover highlights via `fill-extrusion-color` and `line-width`.
+- `statistics_on_daily_passenger_traffic.csv` has UTF-8 BOM (`utf-8-sig`) and `DD-MM-YYYY` dates.
+
+## 3. Backlog / Next Recommended Tasks
+- [ ] Add **Historical Replay / Date Picker** for ImmD & HKMA 90-day/1-year trends.
+- [ ] Add **Traffic CCTV Snapshots** (`data.gov.hk` TD CCTV images) inside tunnel/corridor hover popups.
+- [ ] Add **RVD Property Price & Rent Index** panel from `data.gov.hk` for macro housing context.
+- [ ] Connect `hk-pulse` `/api/snapshot` anomaly alerts (`|Z| ≥ 2`) to the user's Cloud Run Telegram Bot (`telegram-ai-agent`).
