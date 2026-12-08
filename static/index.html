@@ -277,6 +277,115 @@
       font-family: var(--font-mono);
     }
 
+    /* Historical Replay & Date Picker Bar */
+    .history-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .history-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .history-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .history-title-group h2 {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .preset-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .date-picker-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+    .date-input {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--ink);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      color-scheme: dark;
+    }
+    .date-input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .replay-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .replay-slider {
+      flex: 1 1 220px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+    .replay-slider:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+    .replay-readout {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    @media (max-width: 1024px) { .replay-readout { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .replay-readout { grid-template-columns: minmax(0, 1fr); } }
+    .replay-cell {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .replay-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .replay-val {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .replay-sub {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
     /* Charts Row */
     .charts-grid {
       display: grid;
@@ -420,17 +529,68 @@
       </article>
     </section>
 
+    <!-- Historical Replay / Date Picker Controls -->
+    <section class="history-panel" aria-label="歷史趨勢與回放控制台">
+      <div class="history-top">
+        <div class="history-title-group">
+          <h2>金管局及入境處歷史趨勢與逐日回放</h2>
+          <div class="preset-tabs">
+            <button id="btnWin30d" onclick="selectHistoryWindow('30d')">30 日</button>
+            <button id="btnWin90d" class="active-tab" onclick="selectHistoryWindow('90d')">90 日</button>
+            <button id="btnWin1y" onclick="selectHistoryWindow('1y')">1 年</button>
+          </div>
+        </div>
+        <div class="date-picker-group">
+          <label for="histStart">起</label>
+          <input id="histStart" class="date-input" type="date" />
+          <label for="histEnd">止</label>
+          <input id="histEnd" class="date-input" type="date" />
+          <button onclick="applyCustomDateRange()">套用區間</button>
+          <button onclick="resetHistoryToLive()">回到最新 90 日</button>
+        </div>
+      </div>
+
+      <div class="replay-bar">
+        <button id="btnReplayPlay" class="primary" onclick="toggleReplay()">自動回放</button>
+        <input id="replaySlider" class="replay-slider" type="range" min="0" max="0" value="0" aria-label="歷史日期回放滑桿" oninput="onReplayScrub(this.value)" />
+        <span id="replayDateBadge" class="timestamp">載入歷史序列中...</span>
+      </div>
+
+      <div class="replay-readout">
+        <div class="replay-cell">
+          <span class="replay-label">回放指定日期</span>
+          <span id="rpDateVal" class="replay-val">--</span>
+          <span id="rpDateNote" class="replay-sub">滑動上方時間軸或點擊圖表</span>
+        </div>
+        <div class="replay-cell">
+          <span class="replay-label">當日銀行流動性與拆息</span>
+          <span id="rpCapVal" class="replay-val">--</span>
+          <span id="rpCapSub" class="replay-sub">--</span>
+        </div>
+        <div class="replay-cell">
+          <span class="replay-label">當日全港出入境人次</span>
+          <span id="rpImmVal" class="replay-val">--</span>
+          <span id="rpImmSub" class="replay-sub">--</span>
+        </div>
+        <div class="replay-cell">
+          <span class="replay-label">當日最繁忙管制站</span>
+          <span id="rpPortsVal" class="replay-val">--</span>
+          <span id="rpPortsSub" class="replay-sub">--</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Charts -->
     <section class="charts-grid">
       <article class="panel">
         <div class="panel-head">
-          <strong style="color:var(--ink);font-size:0.9375rem">資金進出口與拆息（近 90 交易日）</strong>
+          <strong id="capChartTitle" style="color:var(--ink);font-size:0.9375rem">資金進出口與拆息（近 90 日）</strong>
           <span id="capCorr" class="timestamp"></span>
         </div>
         <div class="chart-box"><canvas id="capitalChart"></canvas></div>
         <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--muted)">
           <span>強方 7.75</span>
-          <span class="timestamp">現貨 USD/HKD：<strong id="usdSpot" style="color:var(--ink)">--</strong></span>
+          <span class="timestamp">區間末 USD/HKD：<strong id="usdSpot" style="color:var(--ink)">--</strong></span>
           <span>弱方 7.85</span>
         </div>
         <div class="band-bar"><div class="band-fill"></div><div id="fxMarker" class="band-dot" style="left:50%"></div></div>
@@ -438,7 +598,7 @@
 
       <article class="panel">
         <div class="panel-head">
-          <strong style="color:var(--ink);font-size:0.9375rem">出入境人流統計分析（近 90 日）</strong>
+          <strong id="immChartTitle" style="color:var(--ink);font-size:0.9375rem">出入境人流統計分析（近 90 日）</strong>
           <span id="immCorr" class="timestamp"></span>
         </div>
         <div class="chart-box"><canvas id="immChart"></canvas></div>
@@ -482,7 +642,43 @@ let hoveredDistrictId = null;
 let capChart = null;
 let immChart = null;
 
+const historyState = {
+  window: "90d",
+  customActive: false,
+  start: null,
+  end: null,
+  capData: null,
+  immData: null,
+  timelineDates: [],
+  replayIndex: -1,
+  userScrubbed: false,
+  playing: false,
+  timerId: null,
+};
+
 const hoverPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: "300px" });
+
+const replayLinePlugin = {
+  id: "replayLine",
+  afterDatasetsDraw(chart) {
+    const idx = chart.options.plugins?.replayLine?.activeIndex;
+    if (idx === undefined || idx === null || idx < 0) return;
+    const meta = chart.getDatasetMeta(0);
+    if (!meta || !meta.data || !meta.data[idx]) return;
+    const x = meta.data[idx].x;
+    const { top, bottom } = chart.chartArea;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "#f3f1ec";
+    ctx.stroke();
+    ctx.restore();
+  },
+};
 
 function fmtNum(v, dec = 0) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
@@ -526,7 +722,6 @@ function initMap() {
     try {
       const resp = await fetch("/static/hk_districts.geojson");
       geoDataCache = await resp.json();
-      // Assign numeric IDs for feature-state hover highlight
       geoDataCache.features.forEach((f, idx) => { f.id = idx + 1; });
       if (latestSnapshot) renderMapData(latestSnapshot);
     } catch (e) {
@@ -594,7 +789,6 @@ function renderMapData(data) {
   const mapPayload = data.map || {};
   const distStats = mapPayload.districts || {};
 
-  // Enrich district GeoJSON features
   let anomCount = 0;
   const enrichedFeatures = geoDataCache.features.map(f => {
     const dName = f.properties["地區"];
@@ -706,7 +900,6 @@ function renderMapData(data) {
       },
     });
 
-    // Hover interactions: markers take precedence over district polygons
     mapInstance.on("mousemove", "hk-markers-dot", e => {
       mapInstance.getCanvas().style.cursor = "pointer";
       const feat = e.features && e.features[0];
@@ -744,6 +937,358 @@ function renderMapData(data) {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Macro Charts & Historical Replay Logic
+--------------------------------------------------------------------------- */
+function updateWindowButtons() {
+  const map = { "30d": "btnWin30d", "90d": "btnWin90d", "1y": "btnWin1y" };
+  Object.entries(map).forEach(([win, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("active-tab", !historyState.customActive && historyState.window === win);
+  });
+}
+
+function findIndexAtOrBefore(dates, targetDate) {
+  if (!dates || !dates.length) return -1;
+  for (let i = dates.length - 1; i >= 0; i -= 1) {
+    if (dates[i] <= targetDate) return i;
+  }
+  return -1;
+}
+
+function jumpReplayToDate(targetDate) {
+  const idx = historyState.timelineDates.indexOf(targetDate);
+  if (idx >= 0) {
+    stopReplay();
+    historyState.userScrubbed = true;
+    renderReplayAt(idx);
+  }
+}
+
+function renderMacroCharts(cap, imm, rangeLabel) {
+  const cStats = cap.stats || {};
+  document.getElementById("capChartTitle").textContent = `資金進出口與拆息（${rangeLabel}）`;
+  document.getElementById("immChartTitle").textContent = `出入境人流統計分析（${rangeLabel}）`;
+
+  if (cap.ok) {
+    document.getElementById("capCorr").textContent = `r(1M HIBOR, 港匯)=${cStats.corr_hibor1m_twi ?? "--"}`;
+    if (cap.fx) {
+      document.getElementById("usdSpot").textContent = fmtNum(cap.fx.usd, 4);
+      document.getElementById("fxMarker").style.left = `${cap.fx.band_position_pct}%`;
+    }
+    const ctx1 = document.getElementById("capitalChart").getContext("2d");
+    if (capChart) capChart.destroy();
+    capChart = new Chart(ctx1, {
+      type: "line",
+      plugins: [replayLinePlugin],
+      data: {
+        labels: (cap.dates || []).map(d => d.slice(2)),
+        datasets: [
+          {
+            label: "總結餘 (億 HKD)",
+            data: (cap.aggregate_balance_hkd_m || []).map(x => Number((x / 100).toFixed(2))),
+            borderColor: "#2dd4bf",
+            backgroundColor: "rgba(45,212,191,0.12)",
+            fill: true,
+            tension: 0.25,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            yAxisID: "y",
+          },
+          {
+            label: "1M HIBOR (%)",
+            data: cap.hibor_1m || [],
+            borderColor: "#f59e0b",
+            borderDash: [4, 3],
+            tension: 0.25,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            yAxisID: "y1",
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        onClick(_evt, elements) {
+          if (elements && elements.length > 0 && cap.dates && cap.dates[elements[0].index]) {
+            jumpReplayToDate(cap.dates[elements[0].index]);
+          }
+        },
+        plugins: {
+          legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } },
+          replayLine: { activeIndex: -1 },
+        },
+        scales: {
+          x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
+          y: { position: "left", ticks: { color: "#2dd4bf" }, grid: { color: "rgba(243,241,236,0.06)" } },
+          y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } },
+        },
+      },
+    });
+  }
+
+  const iStats = imm.stats || {};
+  if (imm.ok) {
+    const totS = iStats.total_crossings || {};
+    document.getElementById("immCorr").textContent = `r(港人淨出, 訪客入)=${iStats.corr_hk_out_vis_in ?? "--"}`;
+    document.getElementById("wkCompare").innerHTML = `<span>平日均 ${fmtNum(iStats.weekday_avg)}</span><span>週末均 ${fmtNum(iStats.weekend_avg)}</span><span>30日線 ${fmtNum(totS.ma30)}</span>`;
+
+    const ctx2 = document.getElementById("immChart").getContext("2d");
+    if (immChart) immChart.destroy();
+    immChart = new Chart(ctx2, {
+      type: "bar",
+      plugins: [replayLinePlugin],
+      data: {
+        labels: (imm.dates || []).map(d => d.slice(2)),
+        datasets: [
+          {
+            label: "港人淨出境",
+            data: imm.hk_net_outflow || [],
+            backgroundColor: (imm.hk_net_outflow || []).map(v => v >= 0 ? "rgba(245,158,11,0.72)" : "rgba(45,212,191,0.72)"),
+          },
+          {
+            label: "訪客總入境",
+            data: imm.visitor_inflow || [],
+            type: "line",
+            borderColor: "#2dd4bf",
+            tension: 0.25,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        onClick(_evt, elements) {
+          if (elements && elements.length > 0 && imm.dates && imm.dates[elements[0].index]) {
+            jumpReplayToDate(imm.dates[elements[0].index]);
+          }
+        },
+        plugins: {
+          legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } },
+          replayLine: { activeIndex: -1 },
+        },
+        scales: {
+          x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
+          y: { ticks: { color: "#9aa4b5" }, grid: { color: "rgba(243,241,236,0.06)" } },
+        },
+      },
+    });
+  }
+}
+
+function renderReplayAt(idx) {
+  const dates = historyState.timelineDates;
+  const slider = document.getElementById("replaySlider");
+  if (!dates.length) {
+    document.getElementById("replayDateBadge").textContent = "此區間暫無數據";
+    document.getElementById("rpDateVal").textContent = "--";
+    document.getElementById("rpDateNote").textContent = "請調整日期區間";
+    document.getElementById("rpCapVal").textContent = "--";
+    document.getElementById("rpCapSub").textContent = "--";
+    document.getElementById("rpImmVal").textContent = "--";
+    document.getElementById("rpImmSub").textContent = "--";
+    document.getElementById("rpPortsVal").textContent = "--";
+    document.getElementById("rpPortsSub").textContent = "--";
+    return;
+  }
+
+  const clampedIdx = Math.max(0, Math.min(Number(idx), dates.length - 1));
+  historyState.replayIndex = clampedIdx;
+  slider.value = String(clampedIdx);
+
+  const targetDate = dates[clampedIdx];
+  const isLast = clampedIdx === dates.length - 1;
+  document.getElementById("replayDateBadge").textContent = `${targetDate}（${clampedIdx + 1}/${dates.length}${isLast ? " · 最新" : ""}）`;
+  document.getElementById("rpDateVal").textContent = targetDate;
+
+  const cap = historyState.capData || {};
+  const imm = historyState.immData || {};
+
+  const capIdx = findIndexAtOrBefore(cap.dates || [], targetDate);
+  const immIdx = findIndexAtOrBefore(imm.dates || [], targetDate);
+
+  const noteParts = [];
+  if (capIdx >= 0 && cap.dates[capIdx] !== targetDate) {
+    noteParts.push(`金管局採 ${cap.dates[capIdx].slice(5)} 交易日`);
+  }
+  if (immIdx >= 0 && imm.dates[immIdx] !== targetDate) {
+    noteParts.push(`入境處截至 ${imm.dates[immIdx].slice(5)}`);
+  }
+  document.getElementById("rpDateNote").textContent = noteParts.length ? noteParts.join(" · ") : "金管局與入境處同日數據";
+
+  if (capIdx >= 0) {
+    const bal = (cap.aggregate_balance_hkd_m || [])[capIdx];
+    const h1 = (cap.hibor_1m || [])[capIdx];
+    const hon = (cap.hibor_overnight || [])[capIdx];
+    const usd = (cap.usd_hkd || [])[capIdx];
+    document.getElementById("rpCapVal").textContent = `${fmtNum((bal || 0) / 100, 1)} 億 HKD · 1M ${fmtNum(h1, 2)}%`;
+    document.getElementById("rpCapSub").textContent = `隔夜 ${fmtNum(hon, 2)}% · USD/HKD ${usd !== null && usd !== undefined ? fmtNum(usd, 4) : "--"}`;
+  } else {
+    document.getElementById("rpCapVal").textContent = "--";
+    document.getElementById("rpCapSub").textContent = "此日前尚無金管局紀錄";
+  }
+
+  if (immIdx >= 0) {
+    const immDate = imm.dates[immIdx];
+    const tot = (imm.total_crossings || [])[immIdx];
+    const hkNet = (imm.hk_net_outflow || [])[immIdx];
+    const visIn = (imm.visitor_inflow || [])[immIdx];
+    document.getElementById("rpImmVal").textContent = `${fmtNum(tot)} 人次`;
+    document.getElementById("rpImmSub").textContent = `港人淨出 ${hkNet >= 0 ? "+" : ""}${fmtNum(hkNet)} · 訪客入 ${fmtNum(visIn)}`;
+
+    const dayPorts = (imm.daily_top_ports || {})[immDate] || (immDate === imm.latest_date ? (imm.top_ports || []) : []);
+    if (dayPorts.length) {
+      document.getElementById("rpPortsVal").textContent = `${dayPorts[0].port} ${fmtNum(dayPorts[0].total)}`;
+      document.getElementById("rpPortsSub").textContent = dayPorts.slice(1, 3).map(p => `${p.port} ${fmtNum(p.total)}`).join(" · ") || "--";
+    } else {
+      document.getElementById("rpPortsVal").textContent = "--";
+      document.getElementById("rpPortsSub").textContent = "--";
+    }
+  } else {
+    document.getElementById("rpImmVal").textContent = "--";
+    document.getElementById("rpImmSub").textContent = "此日前尚無入境處紀錄";
+    document.getElementById("rpPortsVal").textContent = "--";
+    document.getElementById("rpPortsSub").textContent = "--";
+  }
+
+  if (capChart) {
+    capChart.options.plugins.replayLine.activeIndex = capIdx;
+    capChart.update("none");
+  }
+  if (immChart) {
+    immChart.options.plugins.replayLine.activeIndex = immIdx;
+    immChart.update("none");
+  }
+}
+
+function onReplayScrub(val) {
+  stopReplay();
+  historyState.userScrubbed = true;
+  renderReplayAt(Number(val));
+}
+
+function stopReplay() {
+  if (historyState.timerId) {
+    clearInterval(historyState.timerId);
+    historyState.timerId = null;
+  }
+  historyState.playing = false;
+  const btn = document.getElementById("btnReplayPlay");
+  if (btn) btn.textContent = "自動回放";
+}
+
+function toggleReplay() {
+  if (historyState.playing) {
+    stopReplay();
+    return;
+  }
+  if (!historyState.timelineDates.length) return;
+  historyState.playing = true;
+  historyState.userScrubbed = true;
+  document.getElementById("btnReplayPlay").textContent = "暫停回放";
+
+  if (historyState.replayIndex >= historyState.timelineDates.length - 1 || historyState.replayIndex < 0) {
+    renderReplayAt(0);
+  }
+
+  historyState.timerId = setInterval(() => {
+    const next = historyState.replayIndex + 1;
+    if (next >= historyState.timelineDates.length) {
+      stopReplay();
+      return;
+    }
+    renderReplayAt(next);
+  }, 220);
+}
+
+function hydrateHistoryState(cap, imm, rangeMeta) {
+  historyState.capData = cap;
+  historyState.immData = imm;
+
+  const dateSet = new Set([...(imm.dates || []), ...(cap.dates || [])]);
+  historyState.timelineDates = Array.from(dateSet).sort();
+
+  const slider = document.getElementById("replaySlider");
+  const maxIdx = Math.max(0, historyState.timelineDates.length - 1);
+  slider.max = String(maxIdx);
+
+  if (rangeMeta) {
+    const startInput = document.getElementById("histStart");
+    const endInput = document.getElementById("histEnd");
+    if (rangeMeta.available_min_date) {
+      startInput.min = rangeMeta.available_min_date;
+      endInput.min = rangeMeta.available_min_date;
+    }
+    if (rangeMeta.available_max_date) {
+      startInput.max = rangeMeta.available_max_date;
+      endInput.max = rangeMeta.available_max_date;
+    }
+    if (rangeMeta.start) startInput.value = rangeMeta.start;
+    if (rangeMeta.end) endInput.value = rangeMeta.end;
+  }
+
+  let rangeLabel = "近 90 日";
+  if (historyState.customActive && rangeMeta) {
+    rangeLabel = `${rangeMeta.start} 至 ${rangeMeta.end}`;
+  } else if (historyState.window === "30d") {
+    rangeLabel = "近 30 日";
+  } else if (historyState.window === "1y") {
+    rangeLabel = "近 1 年";
+  }
+
+  updateWindowButtons();
+  renderMacroCharts(cap, imm, rangeLabel);
+  renderReplayAt(maxIdx);
+}
+
+async function loadHistory(windowKey, customStart = null, customEnd = null) {
+  stopReplay();
+  try {
+    const params = new URLSearchParams({ window: windowKey });
+    if (customStart) params.set("start", customStart);
+    if (customEnd) params.set("end", customEnd);
+
+    const res = await fetch(`/api/history?${params.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    historyState.userScrubbed = false;
+    hydrateHistoryState(data.capital || {}, data.immigration || {}, data.range || {});
+  } catch (err) {
+    console.error("History load error:", err);
+  }
+}
+
+function selectHistoryWindow(win) {
+  historyState.window = win;
+  historyState.customActive = false;
+  historyState.start = null;
+  historyState.end = null;
+  loadHistory(win);
+}
+
+function applyCustomDateRange() {
+  const s = document.getElementById("histStart").value;
+  const e = document.getElementById("histEnd").value;
+  if (!s && !e) return;
+  historyState.window = "custom";
+  historyState.customActive = true;
+  historyState.start = s || null;
+  historyState.end = e || null;
+  loadHistory("custom", historyState.start, historyState.end);
+}
+
+function resetHistoryToLive() {
+  selectHistoryWindow("90d");
+}
+
+/* ---------------------------------------------------------------------------
+   Live Observatory Snapshot
+--------------------------------------------------------------------------- */
 async function loadSnapshot() {
   try {
     const res = await fetch("/api/snapshot");
@@ -764,7 +1309,7 @@ async function loadSnapshot() {
       `;
     }).join("");
 
-    // Capital
+    // Capital KPI
     const cap = data.capital || {};
     const cStats = cap.stats || {};
     if (cap.ok) {
@@ -776,35 +1321,9 @@ async function loadSnapshot() {
       document.getElementById("aggBalanceStat").textContent = `90日均值 ${fmtNum((bal.mean || 0) / 100, 1)}億 / 第 ${bal.percentile ?? "--"} 百分位`;
       document.getElementById("hibor1m").textContent = fmtNum(h1.latest, 2) + "%";
       document.getElementById("hiborOn").textContent = fmtNum(hon.latest, 2) + "%";
-      document.getElementById("capCorr").textContent = `r(1M HIBOR, 港匯)=${cStats.corr_hibor1m_twi ?? "--"}`;
-      if (cap.fx) {
-        document.getElementById("usdSpot").textContent = fmtNum(cap.fx.usd, 4);
-        document.getElementById("fxMarker").style.left = `${cap.fx.band_position_pct}%`;
-      }
-      const ctx1 = document.getElementById("capitalChart").getContext("2d");
-      if (capChart) capChart.destroy();
-      capChart = new Chart(ctx1, {
-        type: "line",
-        data: {
-          labels: (cap.dates || []).map(d => d.slice(5)),
-          datasets: [
-            { label: "總結餘 (億 HKD)", data: (cap.aggregate_balance_hkd_m || []).map(x => Number((x / 100).toFixed(2))), borderColor: "#2dd4bf", backgroundColor: "rgba(45,212,191,0.12)", fill: true, tension: 0.25, pointRadius: 0, yAxisID: "y" },
-            { label: "1M HIBOR (%)", data: cap.hibor_1m || [], borderColor: "#f59e0b", borderDash: [4, 3], tension: 0.25, pointRadius: 0, yAxisID: "y1" },
-          ],
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
-          plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } } },
-          scales: {
-            x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
-            y: { position: "left", ticks: { color: "#2dd4bf" }, grid: { color: "rgba(243,241,236,0.06)" } },
-            y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } },
-          },
-        },
-      });
     }
 
-    // Immigration
+    // Immigration KPI & Live Port Table
     const imm = data.immigration || {};
     const iStats = imm.stats || {};
     if (imm.ok) {
@@ -816,29 +1335,6 @@ async function loadSnapshot() {
       document.getElementById("crossingStat").textContent = `7日均線 ${fmtNum(totS.ma7)} / 第 ${totS.percentile ?? "--"} 百分位`;
       document.getElementById("hkNetOut").textContent = (hkS.latest >= 0 ? "+" : "") + fmtNum(hkS.latest);
       document.getElementById("visIn").textContent = fmtNum(visS.latest);
-      document.getElementById("immCorr").textContent = `r(港人淨出, 訪客入)=${iStats.corr_hk_out_vis_in ?? "--"}`;
-      document.getElementById("wkCompare").innerHTML = `<span>平日均 ${fmtNum(iStats.weekday_avg)}</span><span>週末均 ${fmtNum(iStats.weekend_avg)}</span><span>30日線 ${fmtNum(totS.ma30)}</span>`;
-
-      const ctx2 = document.getElementById("immChart").getContext("2d");
-      if (immChart) immChart.destroy();
-      immChart = new Chart(ctx2, {
-        type: "bar",
-        data: {
-          labels: (imm.dates || []).map(d => d.slice(5)),
-          datasets: [
-            { label: "港人淨出境", data: imm.hk_net_outflow || [], backgroundColor: (imm.hk_net_outflow || []).map(v => v >= 0 ? "rgba(245,158,11,0.72)" : "rgba(45,212,191,0.72)") },
-            { label: "訪客總入境", data: imm.visitor_inflow || [], type: "line", borderColor: "#2dd4bf", tension: 0.25, pointRadius: 0 },
-          ],
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
-          plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } } },
-          scales: {
-            x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
-            y: { ticks: { color: "#9aa4b5" }, grid: { color: "rgba(243,241,236,0.06)" } },
-          },
-        },
-      });
 
       const qMap = {};
       (imm.live_queues || []).forEach(q => { qMap[q.name] = q; });
@@ -847,6 +1343,14 @@ async function loadSnapshot() {
         const qTag = q ? `<span style="color:var(--accent);font-size:0.75rem;margin-left:6px">入:${q.arr_queue} 出:${q.dep_queue}</span>` : "";
         return `<div class="list-row"><span>${p.port}${qTag}</span><span class="timestamp">${fmtNum(p.total)} 人</span></div>`;
       }).join("");
+    }
+
+    // Hydrate charts only if user has not switched to a custom historical range or scrubbed/replayed
+    if (!historyState.customActive && historyState.window === "90d" && !historyState.userScrubbed && !historyState.playing) {
+      if (!historyState.capData) {
+        hydrateHistoryState(cap, imm, null);
+        loadHistory("90d");
+      }
     }
 
     // Traffic
