@@ -4,7 +4,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import csv
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import io
 import logging
 import math
@@ -14,7 +14,7 @@ import statistics
 import time
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 import httpx
@@ -30,8 +30,8 @@ STATIC_DIR = BASE_DIR / "static"
 HKO_RHRREAD_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc"
 HKO_WARNSUM_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc"
 EPD_AQHI_URL = "https://dashboard.data.gov.hk/api/aqhi-individual?format=json"
-HKMA_LIQUIDITY_URL = "https://api.hkma.gov.hk/public/market-data-and-statistics/daily-monetary-statistics/daily-figures-interbank-liquidity?pagesize=90"
-HKMA_FX_URL = "https://api.hkma.gov.hk/public/market-data-and-statistics/monthly-statistical-bulletin/er-ir/er-eeri-daily?pagesize=60"
+HKMA_LIQUIDITY_URL = "https://api.hkma.gov.hk/public/market-data-and-statistics/daily-monetary-statistics/daily-figures-interbank-liquidity"
+HKMA_FX_URL = "https://api.hkma.gov.hk/public/market-data-and-statistics/monthly-statistical-bulletin/er-ir/er-eeri-daily"
 IMMD_DAILY_CSV_URL = "https://www.immd.gov.hk/opendata/hkt/transport/immigration_clearance/statistics_on_daily_passenger_traffic.csv"
 IMMD_QUEUE_R_URL = "https://secure1.info.gov.hk/immd/mobileapps/2bb9ae17/data/CPQueueTimeR.json"
 TDAS_ROUTE_URL = "https://tdas-api.hkemobility.gov.hk/tdas/api/route"
@@ -222,48 +222,126 @@ async def fetch_weather(client: httpx.AsyncClient) -> dict[str, Any]:
     return cache_set("weather", out)
 
 
-async def fetch_capital_flow(client: httpx.AsyncClient) -> dict[str, Any]:
-    cached = cache_get("capital", 600)
+async def fetch_capital_raw(
+    client: httpx.AsyncClient,
+    from_date: str | None = None,
+    to_date: str | None = None,
+) -> dict[str, Any]:
+    cache_key = f"capital_raw:{from_date or 'latest'}:{to_date or 'latest'}"
+    cached = cache_get(cache_key, 600)
     if cached:
         return cached
+
+    if from_date:
+        end_bound = to_date or datetime.now(HK_TZ).strftime("%Y-%m-%d")
+        liq_params: dict[str, Any] = {
+            "choose": "end_of_date",
+            "from": from_date,
+            "to": end_bound,
+            "pagesize": 1000,
+        }
+        fx_params: dict[str, Any] = {
+            "choose": "end_of_day",
+            "from": from_date,
+            "to": end_bound,
+            "pagesize": 1000,
+        }
+    else:
+        liq_params = {"pagesize": 400}
+        fx_params = {"pagesize": 400}
+
     r_liq, r_fx = await asyncio.gather(
-        client.get(HKMA_LIQUIDITY_URL, timeout=15),
-        client.get(HKMA_FX_URL, timeout=15),
+        client.get(HKMA_LIQUIDITY_URL, params=liq_params, timeout=15),
+        client.get(HKMA_FX_URL, params=fx_params, timeout=15),
         return_exceptions=True,
     )
-    out: dict[str, Any] = {"ok": False, "series": [], "stats": {}}
 
+    liq_records: list[dict[str, Any]] = []
     if not isinstance(r_liq, Exception) and r_liq.status_code == 200:
-        records = ((r_liq.json().get("result") or {}).get("records")) or []
-        records = list(reversed(records))  # oldest -> newest
-        dates = []
-        agg_bal = []
-        hibor_on = []
-        hibor_1m = []
-        twi = []
-        base_rate = []
-        for rec in records:
-            if rec.get("closing_balance") is None:
-                continue
-            dates.append(rec.get("end_of_date"))
+        raw_liq = ((r_liq.json().get("result") or {}).get("records")) or []
+        liq_records = [
+            rec for rec in reversed(raw_liq)
+            if rec.get("end_of_date") and rec.get("closing_balance") is not None
+        ]
+        liq_records.sort(key=lambda r: r["end_of_date"])
+
+    fx_records: list[dict[str, Any]] = []
+    if not isinstance(r_fx, Exception) and r_fx.status_code == 200:
+        raw_fx = ((r_fx.json().get("result") or {}).get("records")) or []
+        fx_records = [
+            rec for rec in reversed(raw_fx)
+            if rec.get("end_of_day") and rec.get("usd") is not None
+        ]
+        fx_records.sort(key=lambda r: r["end_of_day"])
+
+    out = {
+        "ok": bool(liq_records),
+        "liq_records": liq_records,
+        "fx_records": fx_records,
+    }
+    return cache_set(cache_key, out)
+
+
+def _build_capital_payload(
+    raw: dict[str, Any],
+    start_date: str | None = None,
+    end_date: str | None = None,
+    tail_n: int | None = None,
+) -> dict[str, Any]:
+    liq_records = raw.get("liq_records") or []
+    fx_records = raw.get("fx_records") or []
+
+    if start_date or end_date:
+        filtered = [
+            rec for rec in liq_records
+            if (not start_date or rec["end_of_date"] >= start_date)
+            and (not end_date or rec["end_of_date"] <= end_date)
+        ]
+    elif tail_n:
+        filtered = liq_records[-tail_n:]
+    else:
+        filtered = list(liq_records)
+
+    out: dict[str, Any] = {"ok": False, "series": [], "stats": {}}
+    if filtered:
+        dates: list[str] = []
+        agg_bal: list[float] = []
+        hibor_on: list[float] = []
+        hibor_1m: list[float] = []
+        twi: list[float] = []
+        base_rate: list[float] = []
+        usd_series: list[float | None] = []
+
+        fx_idx = 0
+        fx_len = len(fx_records)
+        last_fx_rec: dict[str, Any] | None = None
+
+        for rec in filtered:
+            d = rec["end_of_date"]
+            dates.append(d)
             agg_bal.append(float(rec["closing_balance"]))
             hibor_on.append(float(rec["hibor_overnight"]) if rec.get("hibor_overnight") is not None else 0.0)
             hibor_1m.append(float(rec["hibor_fixing_1m"]) if rec.get("hibor_fixing_1m") is not None else 0.0)
             twi.append(float(rec["twi"]) if rec.get("twi") is not None else 0.0)
             base_rate.append(float(rec["disc_win_base_rate"]) if rec.get("disc_win_base_rate") is not None else 0.0)
 
-        out["ok"] = bool(dates)
+            while fx_idx < fx_len and fx_records[fx_idx]["end_of_day"] <= d:
+                last_fx_rec = fx_records[fx_idx]
+                fx_idx += 1
+            usd_series.append(float(last_fx_rec["usd"]) if last_fx_rec and last_fx_rec.get("usd") is not None else None)
+
+        last = filtered[-1]
+        out["ok"] = True
         out["dates"] = dates
         out["aggregate_balance_hkd_m"] = agg_bal
         out["hibor_overnight"] = hibor_on
         out["hibor_1m"] = hibor_1m
         out["twi"] = twi
         out["base_rate"] = base_rate
-        if records:
-            last = records[-1]
-            out["latest_date"] = last.get("end_of_date")
-            out["cu_strongside"] = last.get("cu_strongside", 7.75)
-            out["cu_weakside"] = last.get("cu_weakside", 7.85)
+        out["usd_hkd"] = usd_series
+        out["latest_date"] = last.get("end_of_date")
+        out["cu_strongside"] = last.get("cu_strongside", 7.75)
+        out["cu_weakside"] = last.get("cu_weakside", 7.85)
         out["stats"] = {
             "aggregate_balance": calc_series_stats(agg_bal),
             "hibor_1m": calc_series_stats(hibor_1m),
@@ -273,27 +351,38 @@ async def fetch_capital_flow(client: httpx.AsyncClient) -> dict[str, Any]:
             "corr_bal_hibor1m": pearson_corr(agg_bal, hibor_1m),
         }
 
-    if not isinstance(r_fx, Exception) and r_fx.status_code == 200:
-        fx_recs = ((r_fx.json().get("result") or {}).get("records")) or []
-        if fx_recs:
-            latest_fx = fx_recs[0]
-            usd = float(latest_fx.get("usd") or 7.80)
-            # Position within 7.75 (strong) - 7.85 (weak) convertibility zone (0% = 7.75, 100% = 7.85)
-            band_pct = round(min(max((usd - 7.75) / 0.10 * 100.0, 0.0), 100.0), 1)
-            out["fx"] = {
-                "date": latest_fx.get("end_of_day"),
-                "usd": usd,
-                "gbp": latest_fx.get("gbp"),
-                "jpy": latest_fx.get("jpy"),
-                "sgd": latest_fx.get("sgd"),
-                "band_position_pct": band_pct,
-            }
+    fx_candidates = [
+        r for r in fx_records
+        if not end_date or r["end_of_day"] <= end_date
+    ]
+    if fx_candidates:
+        latest_fx = fx_candidates[-1]
+        usd = float(latest_fx.get("usd") or 7.80)
+        # Position within 7.75 (strong) - 7.85 (weak) convertibility zone (0% = 7.75, 100% = 7.85)
+        band_pct = round(min(max((usd - 7.75) / 0.10 * 100.0, 0.0), 100.0), 1)
+        out["fx"] = {
+            "date": latest_fx.get("end_of_day"),
+            "usd": usd,
+            "gbp": latest_fx.get("gbp"),
+            "jpy": latest_fx.get("jpy"),
+            "sgd": latest_fx.get("sgd"),
+            "band_position_pct": band_pct,
+        }
 
+    return out
+
+
+async def fetch_capital_flow(client: httpx.AsyncClient) -> dict[str, Any]:
+    cached = cache_get("capital", 600)
+    if cached:
+        return cached
+    raw = await fetch_capital_raw(client)
+    out = _build_capital_payload(raw, tail_n=90)
     return cache_set("capital", out)
 
 
-async def fetch_immigration(client: httpx.AsyncClient) -> dict[str, Any]:
-    cached = cache_get("immigration", 600)
+async def fetch_immigration_raw(client: httpx.AsyncClient) -> dict[str, Any]:
+    cached = cache_get("immigration_raw", 600)
     if cached:
         return cached
     r_csv, r_queue = await asyncio.gather(
@@ -301,11 +390,10 @@ async def fetch_immigration(client: httpx.AsyncClient) -> dict[str, Any]:
         client.get(IMMD_QUEUE_R_URL, timeout=10),
         return_exceptions=True,
     )
-    out: dict[str, Any] = {"ok": False, "live_queues": []}
 
+    queues: list[dict[str, Any]] = []
     if not isinstance(r_queue, Exception) and r_queue.status_code == 200:
         qdata = r_queue.json()
-        queues = []
         for code, info in qdata.items():
             if isinstance(info, dict):
                 queues.append(
@@ -316,13 +404,11 @@ async def fetch_immigration(client: httpx.AsyncClient) -> dict[str, Any]:
                         "dep_queue": info.get("depQueue", 0),
                     }
                 )
-        out["live_queues"] = queues
 
+    daily: dict[str, dict[str, int]] = {}
+    port_by_date: dict[str, dict[str, int]] = {}
     if not isinstance(r_csv, Exception) and r_csv.status_code == 200:
         raw_text = r_csv.content.decode("utf-8-sig", errors="replace")
-        # Aggregate daily totals across all ports
-        daily: dict[str, dict[str, int]] = {}
-        port_latest: dict[str, dict[str, int]] = {}
         reader = csv.DictReader(io.StringIO(raw_text))
         for row in reader:
             d_raw = (row.get("日期") or "").strip()
@@ -354,39 +440,88 @@ async def fetch_immigration(client: httpx.AsyncClient) -> dict[str, Any]:
                 bucket["oth_out"] += oth_vis
                 bucket["tot_out"] += tot
 
-            # Track port breakdown for recent pass
-            port_latest.setdefault(dt_iso, {})
-            port_latest[dt_iso][port] = port_latest[dt_iso].get(port, 0) + tot
+            port_by_date.setdefault(dt_iso, {})
+            port_by_date[dt_iso][port] = port_by_date[dt_iso].get(port, 0) + tot
 
-        sorted_dates = sorted(daily.keys())[-90:]
-        if sorted_dates:
-            hk_net_out = [float(daily[d]["hk_out"] - daily[d]["hk_in"]) for d in sorted_dates]
-            vis_in = [float(daily[d]["ml_in"] + daily[d]["oth_in"]) for d in sorted_dates]
-            total_crossings = [float(daily[d]["tot_in"] + daily[d]["tot_out"]) for d in sorted_dates]
-            latest_d = sorted_dates[-1]
-            top_ports = sorted(port_latest.get(latest_d, {}).items(), key=lambda kv: kv[1], reverse=True)[:8]
+    all_dates = sorted(daily.keys())
+    out = {
+        "ok": bool(all_dates),
+        "live_queues": queues,
+        "daily": daily,
+        "port_by_date": port_by_date,
+        "all_dates": all_dates,
+    }
+    return cache_set("immigration_raw", out)
 
-            # Weekday vs Weekend average
-            wkday = [daily[d]["tot_in"] + daily[d]["tot_out"] for d in sorted_dates if datetime.strptime(d, "%Y-%m-%d").weekday() < 5]
-            wkend = [daily[d]["tot_in"] + daily[d]["tot_out"] for d in sorted_dates if datetime.strptime(d, "%Y-%m-%d").weekday() >= 5]
 
-            out["ok"] = True
-            out["latest_date"] = latest_d
-            out["dates"] = sorted_dates
-            out["hk_net_outflow"] = hk_net_out
-            out["visitor_inflow"] = vis_in
-            out["total_crossings"] = total_crossings
-            out["latest_detail"] = daily[latest_d]
-            out["top_ports"] = [{"port": p, "total": v} for p, v in top_ports]
-            out["stats"] = {
-                "total_crossings": calc_series_stats(total_crossings),
-                "hk_net_outflow": calc_series_stats(hk_net_out),
-                "visitor_inflow": calc_series_stats(vis_in),
-                "weekday_avg": round(statistics.fmean(wkday), 0) if wkday else 0,
-                "weekend_avg": round(statistics.fmean(wkend), 0) if wkend else 0,
-                "corr_hk_out_vis_in": pearson_corr(hk_net_out, vis_in),
-            }
+def _build_immigration_payload(
+    raw: dict[str, Any],
+    start_date: str | None = None,
+    end_date: str | None = None,
+    tail_n: int | None = None,
+    include_daily_ports: bool = False,
+) -> dict[str, Any]:
+    all_dates = raw.get("all_dates") or []
+    daily = raw.get("daily") or {}
+    port_by_date = raw.get("port_by_date") or {}
 
+    if start_date or end_date:
+        selected_dates = [
+            d for d in all_dates
+            if (not start_date or d >= start_date)
+            and (not end_date or d <= end_date)
+        ]
+    elif tail_n:
+        selected_dates = all_dates[-tail_n:]
+    else:
+        selected_dates = list(all_dates)
+
+    out: dict[str, Any] = {"ok": False, "live_queues": raw.get("live_queues") or []}
+    if not selected_dates:
+        return out
+
+    hk_net_out = [float(daily[d]["hk_out"] - daily[d]["hk_in"]) for d in selected_dates]
+    vis_in = [float(daily[d]["ml_in"] + daily[d]["oth_in"]) for d in selected_dates]
+    total_crossings = [float(daily[d]["tot_in"] + daily[d]["tot_out"]) for d in selected_dates]
+    latest_d = selected_dates[-1]
+    top_ports = sorted((port_by_date.get(latest_d) or {}).items(), key=lambda kv: kv[1], reverse=True)[:8]
+
+    wkday = [daily[d]["tot_in"] + daily[d]["tot_out"] for d in selected_dates if datetime.strptime(d, "%Y-%m-%d").weekday() < 5]
+    wkend = [daily[d]["tot_in"] + daily[d]["tot_out"] for d in selected_dates if datetime.strptime(d, "%Y-%m-%d").weekday() >= 5]
+
+    out["ok"] = True
+    out["latest_date"] = latest_d
+    out["dates"] = selected_dates
+    out["hk_net_outflow"] = hk_net_out
+    out["visitor_inflow"] = vis_in
+    out["total_crossings"] = total_crossings
+    out["latest_detail"] = daily[latest_d]
+    out["top_ports"] = [{"port": p, "total": v} for p, v in top_ports]
+    out["stats"] = {
+        "total_crossings": calc_series_stats(total_crossings),
+        "hk_net_outflow": calc_series_stats(hk_net_out),
+        "visitor_inflow": calc_series_stats(vis_in),
+        "weekday_avg": round(statistics.fmean(wkday), 0) if wkday else 0,
+        "weekend_avg": round(statistics.fmean(wkend), 0) if wkend else 0,
+        "corr_hk_out_vis_in": pearson_corr(hk_net_out, vis_in),
+    }
+    if include_daily_ports:
+        out["daily_top_ports"] = {
+            d: [
+                {"port": p, "total": v}
+                for p, v in sorted((port_by_date.get(d) or {}).items(), key=lambda kv: kv[1], reverse=True)[:5]
+            ]
+            for d in selected_dates
+        }
+    return out
+
+
+async def fetch_immigration(client: httpx.AsyncClient) -> dict[str, Any]:
+    cached = cache_get("immigration", 600)
+    if cached:
+        return cached
+    raw = await fetch_immigration_raw(client)
+    out = _build_immigration_payload(raw, tail_n=90)
     return cache_set("immigration", out)
 
 
@@ -781,6 +916,76 @@ async def api_snapshot() -> JSONResponse:
             "traffic": traffic,
             "aed": aed,
             "map": map_layers,
+        }
+    )
+
+
+@app.get("/api/history")
+async def api_history(
+    window: str = Query("90d", pattern="^(30d|90d|1y|custom)$"),
+    start: str | None = Query(None),
+    end: str | None = Query(None),
+) -> JSONResponse:
+    today_hk = datetime.now(HK_TZ).date()
+
+    def _parse_date(val: str | None) -> date | None:
+        if not val:
+            return None
+        try:
+            return datetime.strptime(val.strip(), "%Y-%m-%d").date()
+        except ValueError:
+            return None
+
+    end_dt = _parse_date(end) or today_hk
+    start_dt = _parse_date(start)
+
+    if start_dt is None:
+        days_map = {"30d": 30, "90d": 90, "1y": 365, "custom": 90}
+        start_dt = end_dt - timedelta(days=days_map.get(window, 90))
+
+    if start_dt > end_dt:
+        start_dt, end_dt = end_dt, start_dt
+
+    start_iso = start_dt.strftime("%Y-%m-%d")
+    end_iso = end_dt.strftime("%Y-%m-%d")
+
+    async with httpx.AsyncClient(headers={"User-Agent": "HK-Pulse-Observatory/1.0"}) as client:
+        cap_raw, imm_raw = await asyncio.gather(
+            fetch_capital_raw(client),
+            fetch_immigration_raw(client),
+        )
+        liq_recs = cap_raw.get("liq_records") or []
+        if liq_recs and start_iso < liq_recs[0]["end_of_date"]:
+            cap_raw = await fetch_capital_raw(client, from_date=start_iso, to_date=end_iso)
+
+    capital = _build_capital_payload(cap_raw, start_date=start_iso, end_date=end_iso)
+    immigration = _build_immigration_payload(
+        imm_raw,
+        start_date=start_iso,
+        end_date=end_iso,
+        include_daily_ports=True,
+    )
+
+    imm_all_dates = imm_raw.get("all_dates") or []
+    cap_liq = cap_raw.get("liq_records") or []
+    avail_min = imm_all_dates[0] if imm_all_dates else (cap_liq[0]["end_of_date"] if cap_liq else start_iso)
+    avail_max = max(
+        [d for d in [imm_all_dates[-1] if imm_all_dates else None, cap_liq[-1]["end_of_date"] if cap_liq else None] if d],
+        default=end_iso,
+    )
+
+    return JSONResponse(
+        {
+            "generated_at_hk": datetime.now(HK_TZ).strftime("%Y-%m-%d %H:%M:%S HKT"),
+            "range": {
+                "window": window,
+                "start": start_iso,
+                "end": end_iso,
+                "available_min_date": avail_min,
+                "available_max_date": avail_max,
+            },
+            "capital": capital,
+            "immigration": immigration,
         }
     )
 
