@@ -4,9 +4,9 @@
 > Read this file before starting work, and update it before finishing your session.
 
 ## 1. Live Cloud & Repo Endpoints
-- **Production URL (Cloud Run)**: `https://hk-pulse-475653816981.us-central1.run.app`
+- **Production URL (Cloud Run — Hong Kong `asia-east2`)**: `https://hk-pulse-475653816981.asia-east2.run.app`
 - **GitHub Repository**: `https://github.com/carloscheung7-commits/hk-pulse` (`main` branch)
-- **GCP Project / Region**: `project-39ceb9e0-80d4-403d-987` / `us-central1`
+- **GCP Project / Region**: `project-39ceb9e0-80d4-403d-987` / `asia-east2` (must stay in Hong Kong so HK gov APIs respond fast without geo-throttling)
 - **Local Workspace Path**: `/Users/mac/.gemini/antigravity/scratch/hk-pulse`
 
 ## 2. Current Status (Last Updated: `2026-12-08 23:29 HKT` by Antigravity)

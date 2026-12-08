@@ -78,6 +78,8 @@ def cache_get(key: str, ttl_sec: float) -> Any | None:
 
 
 def cache_set(key: str, val: Any) -> Any:
+    if isinstance(val, dict) and not val.get("ok", True):
+        return val
     _CACHE[key] = (time.monotonic(), val)
     return val
 

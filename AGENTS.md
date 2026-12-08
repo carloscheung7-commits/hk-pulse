@@ -39,7 +39,7 @@ This repository is collaboratively developed by multiple AI coding agents (**Cod
   gcloud run deploy hk-pulse \
     --source=. \
     --project=project-39ceb9e0-80d4-403d-987 \
-    --region=us-central1 \
+    --region=asia-east2 \
     --allow-unauthenticated \
     --quiet
   ```
