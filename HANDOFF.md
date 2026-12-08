@@ -9,7 +9,7 @@
 - **GCP Project / Region**: `project-39ceb9e0-80d4-403d-987` / `asia-east2` (must stay in Hong Kong so HK gov APIs respond fast without geo-throttling)
 - **Local Workspace Path**: `/Users/mac/.gemini/antigravity/scratch/hk-pulse`
 
-## 2. Current Status (Last Updated: `2026-12-08 23:29 HKT` by Antigravity)
+## 2. Current Status (Last Updated: `2026-12-08 23:45 HKT` by Carlos Cloud Telegram Bot)
 
 ### Completed Milestones
 1. **Multi-Source Keyless Aggregation (`app.py`)**
@@ -25,17 +25,22 @@
 3. **3D Hong Kong Map & Hallmark UI (`static/index.html`)**
    - Built with MapLibre GL JS v4.7.1 + Chart.js v4.4.3 (localized in `static/vendor/` for `<10ms` load) + official 18-district GeoJSON (`static/hk_districts.geojson`).
    - 3D extruded districts colored by anomaly/stress level (red = anomalous high-pressure district, amber = elevated, teal = normal) with hover tooltips for every district, 18 AED hospitals, border ports, and cross-harbour tunnels.
-   - Styled under `Nutlope/hallmark` Floor constraints (`:root` tokens, no emojis as icons, no purple-blue gradients, `overflow-x: clip`, `:focus-visible`).
-4. **Cloud Deployment & Cross-Agent Setup**
+   - Styled under `Nutlope/hallmark` Floor constraints (`:root` tokens, no emojis as icons, no purple-to-blue gradients, `overflow-x: clip`, `:focus-visible`).
+4. **Historical Replay & Date Picker (`app.py`, `static/index.html`) — Added `2026-12-08 23:45 HKT`**
+   - Backend: Added `fetch_capital_raw()` (400-day warm cache + `choose=end_of_date&from=...&to=...&pagesize=1000` fallback for custom historical dates), `fetch_immigration_raw()` (retaining full 2021–present daily series & `daily_top_ports`), and `GET /api/history?window={30d|90d|1y|custom}&start=...&end=...` while keeping `/api/snapshot` backward-compatible.
+   - Frontend: Added Historical Replay & Date Picker control bar (`30 日` / `90 日` / `1 年` presets, `<input type="date">` custom range picker, day-by-day replay slider + `自動回放` play/pause, 4-cell historical readout strip, and Chart.js vertical crosshair plugin synced across both HKMA and ImmD charts).
+   - **Pending Verification & Deploy**: Pushed directly to `main` via GitHub API from Telegram Bot (no shell/gcloud runtime available in this environment). Next local session must `git pull`, run `python3 -m py_compile app.py` + `/api/history` & `/api/snapshot` checks, and redeploy Cloud Run (`gcloud run deploy hk-pulse --source=. --project=project-39ceb9e0-80d4-403d-987 --region=asia-east2 --allow-unauthenticated --quiet`).
+5. **Cloud Deployment & Cross-Agent Setup**
    - Deployed to Cloud Run (`hk-pulse`) and pushed to GitHub (`carloscheung7-commits/hk-pulse`) with `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `HANDOFF.md`.
 
 ### Known Gotchas (Do Not Break)
 - `ha.org.hk` returns `403` to default `Python-urllib` User-Agent — always keep a custom `User-Agent` header.
 - MapLibre `fill-extrusion-opacity` does **not** support `feature-state` data expressions; keep opacity constant (`0.78`) and apply hover highlights via `fill-extrusion-color` and `line-width`.
 - `statistics_on_daily_passenger_traffic.csv` has UTF-8 BOM (`utf-8-sig`) and `DD-MM-YYYY` dates.
+- HKMA `er-eeri-daily` FX date field is `end_of_day` (updates with slight lag compared to `daily-figures-interbank-liquidity` which uses `end_of_date`); align FX to nearest prior `end_of_day <= target_date`.
 
 ## 3. Backlog / Next Recommended Tasks
-- [ ] Add **Historical Replay / Date Picker** for ImmD & HKMA 90-day/1-year trends.
+- [x] Add **Historical Replay / Date Picker** for ImmD & HKMA 90-day/1-year trends *(pushed to `main`, awaiting local verification + Cloud Run redeploy)*.
 - [ ] Add **Traffic CCTV Snapshots** (`data.gov.hk` TD CCTV images) inside tunnel/corridor hover popups.
 - [ ] Add **RVD Property Price & Rent Index** panel from `data.gov.hk` for macro housing context.
 - [ ] Connect `hk-pulse` `/api/snapshot` anomaly alerts (`|Z| ≥ 2`) to the user's Cloud Run Telegram Bot (`telegram-ai-agent`).
