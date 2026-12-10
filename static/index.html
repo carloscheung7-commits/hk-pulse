@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>香港實時運行與統計觀測站</title>
-  <link rel="stylesheet" href="/static/vendor/maplibre-gl.css" />
-  <script src="/static/vendor/maplibre-gl.js"></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <style>
     /* hallmark: custom · idea: "Hong Kong cartographic telemetry observatory" · paper: #0b0e14 · ink: #f3f1ec · accent: #2dd4bf · danger: #ef4444 */
@@ -460,30 +458,9 @@
       <div class="z-item is-normal"><div><div class="z-name">計算中</div><div class="z-status">比對過去 90 日分佈</div></div><div class="z-val">--</div></div>
     </section>
 
-    <!-- 3D Map Hero -->
-    <section class="map-shell" aria-label="香港 3D 實時數據地圖">
-      <div class="map-toolbar">
-        <h2>香港十八區 3D 實時負荷與異常觀測地圖（滑鼠移至分區、醫院、口岸或隧道即可讀取數據）</h2>
-        <div class="map-controls">
-          <button id="btnFilterAll" class="active-tab" onclick="setLayerFilter('all')">全部圖層</button>
-          <button id="btnFilterHospital" onclick="setLayerFilter('hospital')">急症室醫療</button>
-          <button id="btnFilterPort" onclick="setLayerFilter('port')">出入境口岸</button>
-          <button id="btnFilterTunnel" onclick="setLayerFilter('tunnel')">過海隧道</button>
-          <button onclick="resetMapView()">重置 3D 視角</button>
-        </div>
-      </div>
-      <div class="map-canvas-wrap">
-        <div id="hkMap"></div>
-      </div>
-      <div class="map-legend">
-        <div class="legend-items">
-          <span><i class="swatch" style="background:#ef4444"></i>異常高壓區（急症輪候 ≥ 4 小時、Z ≥ 1.0 或口岸／隧道擠塞）</span>
-          <span><i class="swatch" style="background:#f59e0b"></i>偏高關注區（急症輪候 2–4 小時）</span>
-          <span><i class="swatch" style="background:#1e3a4c"></i>常態區間（3D 高度代表該區實時醫療與環境複合負荷）</span>
-        </div>
-        <span id="anomalyCount" class="timestamp">異常區域掃描中...</span>
-      </div>
-    </section>
+    <section class="map-shell" aria-label="香港即時數據地圖" style="display:block">
+      <iframe id="liveAtlas" title="香港全圖：即時地點及分區資料" src="/static/atlas/index.html" style="display:block;width:100%;height:clamp(530px,78svh,820px);border:0"></iframe>
+        </section>
 
     <!-- KPI Grid -->
     <section class="kpi-grid">
@@ -633,12 +610,11 @@
   </main>
 
 <script>
-let mapInstance = null;
-let mapLoaded = false;
-let geoDataCache = null;
-let latestSnapshot = null;
-let activeFilter = "all";
-let hoveredDistrictId = null;
+let latestMap = null;
+function syncAtlas() {
+  if (latestMap) document.getElementById('liveAtlas').contentWindow.postMessage({type:'hk-pulse-map', map:latestMap}, location.origin);
+}
+document.getElementById('liveAtlas').addEventListener('load', syncAtlas);
 let capChart = null;
 let immChart = null;
 
@@ -656,7 +632,6 @@ const historyState = {
   timerId: null,
 };
 
-const hoverPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: "300px" });
 
 const replayLinePlugin = {
   id: "replayLine",
@@ -683,251 +658,6 @@ const replayLinePlugin = {
 function fmtNum(v, dec = 0) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
   return Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-}
-
-function initMap() {
-  const instantDarkStyle = {
-    version: 8,
-    sources: {},
-    layers: [{ id: "bg", type: "background", paint: { "background-color": "#302c51" } }],
-  };
-
-  mapInstance = new maplibregl.Map({
-    container: "hkMap",
-    style: instantDarkStyle,
-    center: [114.16, 22.35],
-    zoom: 9.65,
-    pitch: 24,
-    bearing: 0,
-    antialias: true,
-  });
-  mapInstance.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
-  mapInstance.on("error", e => console.warn("Map resource:", e.error?.message || e));
-
-  mapInstance.on("load", async () => {
-    mapLoaded = true;
-    mapInstance.addSource("hk-atlas", {
-      type: "image",
-      url: "/static/hong-kong-atlas.svg",
-      coordinates: [[113.7999705, 22.5841512], [114.5196031, 22.5841512], [114.5196031, 22.1208555], [113.7999705, 22.1208555]],
-    });
-    mapInstance.addLayer({ id: "hk-atlas", type: "raster", source: "hk-atlas", paint: { "raster-opacity": 1, "raster-fade-duration": 0 } });
-    try {
-      const resp = await fetch("/static/hk_districts.geojson");
-      geoDataCache = await resp.json();
-      geoDataCache.features.forEach((f, idx) => { f.id = idx + 1; });
-      if (latestSnapshot) renderMapData(latestSnapshot);
-    } catch (e) {
-      console.error("Failed to load HK districts GeoJSON:", e);
-    }
-  });
-}
-
-function setLayerFilter(kind) {
-  activeFilter = kind;
-  ["All", "Hospital", "Port", "Tunnel"].forEach(k => {
-    const btn = document.getElementById("btnFilter" + k);
-    if (btn) btn.classList.toggle("active-tab", k.toLowerCase() === kind);
-  });
-  if (latestSnapshot && mapLoaded) renderMapData(latestSnapshot);
-}
-
-function resetMapView() {
-  if (!mapInstance) return;
-  mapInstance.flyTo({ center: [114.16, 22.35], zoom: 9.65, pitch: 24, bearing: 0, duration: 900 });
-}
-
-function buildDistrictHtml(p) {
-  const badge = p.anomaly
-    ? '<span class="tip-danger">異常高壓</span>'
-    : (p.aed_minutes >= 120 ? '<span class="tip-warn">偏高關注</span>' : '<span class="tip-ok">常態運行</span>');
-  return `
-    <div class="tip-title">${p.district} ${badge}</div>
-    <div class="tip-row"><span class="tip-label">區內急症室</span><span class="tip-val">${p.hospital_name}</span></div>
-    <div class="tip-row"><span class="tip-label">急症室中位輪候</span><span class="tip-val ${p.anomaly ? "tip-danger" : "tip-ok"}">${p.aed_wait}</span></div>
-    <div class="tip-row"><span class="tip-label">95% 最長輪候</span><span class="tip-val">${p.aed_p95}</span></div>
-    <div class="tip-row"><span class="tip-label">全港醫院 Z-Score</span><span class="tip-val">${p.z_score >= 0 ? "+" : ""}${p.z_score}</span></div>
-    <div class="tip-row"><span class="tip-label">氣溫 / AQHI</span><span class="tip-val">${p.temp_c ?? "--"}°C / ${p.aqhi ?? "--"} (${p.aqhi_risk})</span></div>
-  `;
-}
-
-function buildMarkerHtml(p) {
-  if (p.kind === "hospital") {
-    const cls = p.anomaly ? "tip-danger" : (p.minutes >= 120 ? "tip-warn" : "tip-ok");
-    return `
-      <div class="tip-title">${p.name}</div>
-      <div class="tip-row"><span class="tip-label">所屬分區</span><span class="tip-val">${p.district}</span></div>
-      <div class="tip-row"><span class="tip-label">急症室實時輪候</span><span class="tip-val ${cls}">${p.t45p50}</span></div>
-      <div class="tip-row"><span class="tip-label">95% 輪候上限</span><span class="tip-val">${p.t45p95}</span></div>
-      <div class="tip-row"><span class="tip-label">統計異常度</span><span class="tip-val ${cls}">Z = ${p.z_score >= 0 ? "+" : ""}${p.z_score}</span></div>
-    `;
-  }
-  if (p.kind === "port") {
-    return `
-      <div class="tip-title">${p.name}管制站</div>
-      <div class="tip-row"><span class="tip-label">單日總過關人次</span><span class="tip-val">${fmtNum(p.total_crossings)}</span></div>
-      <div class="tip-row"><span class="tip-label">實時入境排隊</span><span class="tip-val ${p.arr_queue > 0 ? "tip-danger" : "tip-ok"}">${p.arr_queue}</span></div>
-      <div class="tip-row"><span class="tip-label">實時出境排隊</span><span class="tip-val ${p.dep_queue > 0 ? "tip-danger" : "tip-ok"}">${p.dep_queue}</span></div>
-    `;
-  }
-  return `
-    <div class="tip-title">${p.name}</div>
-    <div class="tip-row"><span class="tip-label">過海預計時間</span><span class="tip-val ${p.anomaly ? "tip-danger" : "tip-ok"}">${p.eta_min ?? "--"} 分鐘</span></div>
-    <div class="tip-row"><span class="tip-label">路段狀態</span><span class="tip-val">${p.anomaly ? "車多擠塞" : "行車暢順"}</span></div>
-  `;
-}
-
-function renderMapData(data) {
-  if (!mapLoaded || !geoDataCache) return;
-  const mapPayload = data.map || {};
-  const distStats = mapPayload.districts || {};
-
-  let anomCount = 0;
-  const enrichedFeatures = geoDataCache.features.map(f => {
-    const dName = f.properties["地區"];
-    const st = distStats[dName] || {};
-    if (st.anomaly) anomCount += 1;
-    let color = "#1e3a4c";
-    if (st.anomaly) color = "#ef4444";
-    else if ((st.aed_minutes || 0) >= 120) color = "#d97706";
-    else if ((st.aed_minutes || 0) > 0) color = "#0f766e";
-    return {
-      ...f,
-      properties: {
-        ...f.properties,
-        district: dName,
-        hospital_name: st.hospital_name || "區內無急症醫院",
-        aed_wait: st.aed_wait || "--",
-        aed_p95: st.aed_p95 || "--",
-        aed_minutes: st.aed_minutes || 0,
-        z_score: st.z_score || 0,
-        temp_c: st.temp_c ?? "--",
-        aqhi: st.aqhi ?? "--",
-        aqhi_risk: st.aqhi_risk || "--",
-        anomaly: Boolean(st.anomaly),
-        height_m: st.height_m || 400,
-        fill_color: color,
-      },
-    };
-  });
-  document.getElementById("anomalyCount").textContent = `目前共偵測 ${anomCount} 個異常高壓分區`;
-
-  const districtFc = { type: "FeatureCollection", features: enrichedFeatures };
-  const filteredMarkers = (mapPayload.markers || []).filter(m => activeFilter === "all" || m.kind === activeFilter);
-  const markerFc = {
-    type: "FeatureCollection",
-    features: filteredMarkers.map((m, i) => ({
-      type: "Feature",
-      id: i + 1,
-      geometry: { type: "Point", coordinates: [m.lng, m.lat] },
-      properties: m,
-    })),
-  };
-
-  if (!mapInstance.getSource("hk-districts")) {
-    mapInstance.addSource("hk-districts", { type: "geojson", data: districtFc });
-    mapInstance.addLayer({
-      id: "hk-districts-3d",
-      type: "fill-extrusion",
-      source: "hk-districts",
-      paint: {
-        "fill-extrusion-color": [
-          "case",
-          ["boolean", ["feature-state", "hover"], false],
-          ["case", ["==", ["get", "anomaly"], true], "#ff7b7b", "#5eead4"],
-          ["get", "fill_color"],
-        ],
-        "fill-extrusion-height": ["get", "height_m"],
-        "fill-extrusion-base": 0,
-        "fill-extrusion-opacity": 0.72,
-      },
-    });
-    mapInstance.addLayer({
-      id: "hk-districts-outline",
-      type: "line",
-      source: "hk-districts",
-      paint: {
-        "line-color": [
-          "case",
-          ["boolean", ["feature-state", "hover"], false],
-          "#f3f1ec",
-          "rgba(243,241,236,0.28)",
-        ],
-        "line-width": [
-          "case",
-          ["boolean", ["feature-state", "hover"], false],
-          2.5,
-          1,
-        ],
-      },
-    });
-
-    mapInstance.addSource("hk-markers", { type: "geojson", data: markerFc });
-    mapInstance.addLayer({
-      id: "hk-markers-halo",
-      type: "circle",
-      source: "hk-markers",
-      filter: ["==", ["get", "anomaly"], true],
-      paint: {
-        "circle-radius": 15,
-        "circle-color": "rgba(239, 68, 68, 0.28)",
-        "circle-stroke-width": 1.5,
-        "circle-stroke-color": "#ef4444",
-      },
-    });
-    mapInstance.addLayer({
-      id: "hk-markers-dot",
-      type: "circle",
-      source: "hk-markers",
-      paint: {
-        "circle-radius": ["case", ["==", ["get", "anomaly"], true], 7.5, 6],
-        "circle-color": [
-          "case",
-          ["==", ["get", "anomaly"], true], "#ef4444",
-          ["==", ["get", "kind"], "hospital"], "#2dd4bf",
-          ["==", ["get", "kind"], "port"], "#fbbf24",
-          "#60a5fa",
-        ],
-        "circle-stroke-width": 1.5,
-        "circle-stroke-color": "#0b0e14",
-      },
-    });
-
-    mapInstance.on("mousemove", "hk-markers-dot", e => {
-      mapInstance.getCanvas().style.cursor = "pointer";
-      const feat = e.features && e.features[0];
-      if (!feat) return;
-      hoverPopup.setLngLat(feat.geometry.coordinates).setHTML(buildMarkerHtml(feat.properties)).addTo(mapInstance);
-    });
-    mapInstance.on("mouseleave", "hk-markers-dot", () => {
-      mapInstance.getCanvas().style.cursor = "";
-    });
-
-    mapInstance.on("mousemove", "hk-districts-3d", e => {
-      const markerHits = mapInstance.queryRenderedFeatures(e.point, { layers: ["hk-markers-dot"] });
-      if (markerHits.length > 0) return;
-      mapInstance.getCanvas().style.cursor = "pointer";
-      const feat = e.features && e.features[0];
-      if (!feat) return;
-      if (hoveredDistrictId !== null) {
-        mapInstance.setFeatureState({ source: "hk-districts", id: hoveredDistrictId }, { hover: false });
-      }
-      hoveredDistrictId = feat.id;
-      mapInstance.setFeatureState({ source: "hk-districts", id: hoveredDistrictId }, { hover: true });
-      hoverPopup.setLngLat(e.lngLat).setHTML(buildDistrictHtml(feat.properties)).addTo(mapInstance);
-    });
-    mapInstance.on("mouseleave", "hk-districts-3d", () => {
-      mapInstance.getCanvas().style.cursor = "";
-      if (hoveredDistrictId !== null) {
-        mapInstance.setFeatureState({ source: "hk-districts", id: hoveredDistrictId }, { hover: false });
-        hoveredDistrictId = null;
-      }
-      hoverPopup.remove();
-    });
-  } else {
-    mapInstance.getSource("hk-districts").setData(districtFc);
-    mapInstance.getSource("hk-markers").setData(markerFc);
-  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1286,9 +1016,9 @@ async function loadSnapshot() {
   try {
     const res = await fetch("/api/snapshot");
     const data = await res.json();
-    latestSnapshot = data;
+    latestMap = data.map;
     document.getElementById("updatedAt").textContent = "更新於 " + (data.generated_at_hk || "");
-    renderMapData(data);
+    syncAtlas();
 
     // Z-Score Strip
     document.getElementById("zSignals").innerHTML = (data.z_signals || []).map(s => {
@@ -1380,7 +1110,6 @@ async function loadSnapshot() {
   }
 }
 
-initMap();
 loadSnapshot();
 setInterval(loadSnapshot, 60000);
 </script>

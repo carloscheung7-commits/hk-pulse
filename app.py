@@ -824,7 +824,8 @@ def build_map_layers(
         hosp = dist_hosp.get(dist_name)
         mins = float(hosp["minutes"]) if hosp else 0.0
         z = float(hosp["z_score"]) if hosp else 0.0
-        is_anom = bool((hosp and hosp["anomaly"]) or (isinstance(aq_val, (int, float)) and aq_val >= 7))
+        # A hospital wait is a point observation, not a district-wide event.
+        is_anom = isinstance(aq_val, (int, float)) and aq_val >= 7
         height_m = int(350 + min(mins, 420) * 6.5 + (float(aq_val) * 120 if isinstance(aq_val, (int, float)) else 0))
         districts[dist_name] = {
             "district": dist_name,

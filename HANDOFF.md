@@ -9,7 +9,7 @@
 - **GCP Project / Region**: `project-39ceb9e0-80d4-403d-987` / `asia-east2` (must stay in Hong Kong so HK gov APIs respond fast without geo-throttling)
 - **Local Workspace Path**: `/Users/mac/.gemini/antigravity/scratch/hk-pulse`
 
-## 2. Current Status (Last Updated: `2026-12-09 HKT` by Codex)
+## 2. Current Status (Last Updated: `2026-12-10 16:54 HKT` by Codex)
 
 ### Completed Milestones
 1. **Multi-Source Keyless Aggregation (`app.py`)**
@@ -33,7 +33,12 @@
 5. **Cloud Deployment & Cross-Agent Setup**
    - Deployed to Cloud Run (`hk-pulse`) and pushed to GitHub (`carloscheung7-commits/hk-pulse`) with `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `HANDOFF.md`.
 
-### Latest Change (2026-12-09 HKT — Codex)
+### Latest Change (2026-12-10 16:54 HKT — Codex)
+- Replaced the 3D map in `static/index.html` with the reference SVG atlas (`static/atlas/{index.html,style.css,app.js,live.js,districts.json}`), retaining its basemap, HUD, landmark pins and camera. Only the map payload crosses the same-origin frame boundary; dashboard and replay are unchanged.
+- `app.py`: point anomalies are not district anomalies. Affected sites get red rings; a reference AQHI ≥ 7 gets an amber district outline; district hover is neutral. District hit areas are the HAD district polygons clipped to the atlas land geometry.
+- Verified `python3 -m py_compile app.py`, both tests in `tests/test_map_scope.py`, and live local dashboard: 18 district hit areas, 29 sites, Tuen Mun Hospital point tooltip and 3 tunnel filter results.
+
+### Previous Change (2026-12-09 HKT — Codex)
 - Replaced the external CARTO raster basemap with a locally served Hong Kong-only atlas (`static/hong-kong-atlas.svg`), built from official HAD district boundaries and OSM/OpenFreeMap z11 roads, rail, parks, water and landuse. MapLibre retains the live district GeoJSON layers, red anomaly/amber warning fills, data hover popups, hospital/port/tunnel marker filters, and 3D district geometry. Updated camera to a north-up, lower-pitch atlas view.
 - Verification: `app.py` syntax and `git diff --check` passed; production `/api/snapshot` returned 18 districts and 29 markers, and `/static/hong-kong-atlas.svg` returned HTTP 200. Deployed Cloud Run revision `hk-pulse-00002-sn8` (100% traffic) in `asia-east2` on 2026-12-09 HKT.
 - Files changed: `static/index.html`, `static/hong-kong-atlas.svg`, `HANDOFF.md`.
