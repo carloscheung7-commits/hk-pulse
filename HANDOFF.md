@@ -9,7 +9,14 @@
 - **GCP Project / Region**: `project-39ceb9e0-80d4-403d-987` / `asia-east2` (must stay in Hong Kong so HK gov APIs respond fast without geo-throttling)
 - **Local Workspace Path**: `/Users/mac/.gemini/antigravity/scratch/hk-pulse`
 
-## 2. Current Status (Last Updated: `2026-12-10 16:54 HKT` by Codex)
+## 2. Current Status (Last Updated: `2026-12-17 19:35 HKT` by Antigravity)
+
+### Latest Change (`2026-12-17 19:35 HKT` — Antigravity `web-studio` Redesign)
+- **Visual Direction (`DESIGN.md`)**: Rebuilt `static/index.html` using the `web-studio` 5-step workflow inspired by `HISS°`:
+  - **4-Mode Kinetic Hero**: Terracotta (`capital` / `CAPITAL`), Butter Yellow (`border` / `BORDER`), Electric Lime (`transit` / `TRANSIT`), and Midnight (`alert` / `ALERT`) full-bleed re-theming with giant background watermarks, 3-font editorial pairing (`Plus Jakarta Sans` + `Instrument Serif` / `Noto Serif TC` + `JetBrains Mono`), and a glassmorphic `PULSE LAB` live Z-score & window switcher.
+  - **Nano Banana Asset**: Generated studio-lit 3D Victoria Harbour frosted-glass & titanium monolith at `static/assets/hk-pulse-hero.jpg` with subtle mouse-parallax framing.
+  - **Preserved Full Wiring**: Kept 100% of Codex's `/static/atlas/index.html` integration (fixing `setAtlasFilter` & `resetAtlasView` to drive the same-origin iframe `#layer` / `#reset` controls directly) and Telegram Bot's `/api/history` + replay slider + dual Chart.js graphs.
+- **Verification**: `python3 -m py_compile app.py`, `unittest tests/test_map_scope.py` (2/2 OK), and full headless browser QA on `127.0.0.1:8102` (desktop `1280x800` + mobile `390x844`, 0 console/network errors, 4-mode switching, atlas filter sync `29 -> 18 -> 29`, history `30d` reload).
 
 ### Completed Milestones
 1. **Multi-Source Keyless Aggregation (`app.py`)**

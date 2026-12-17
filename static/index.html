@@ -3,230 +3,475 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>香港實時運行與統計觀測站</title>
+  <title>HK PULSE°｜香港實時運行與統計觀測站</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600;700&family=Noto+Serif+TC:wght@500;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
   <script src="/static/vendor/chart.umd.min.js"></script>
   <style>
-    /* hallmark: custom · idea: "Hong Kong cartographic telemetry observatory" · paper: #0b0e14 · ink: #f3f1ec · accent: #2dd4bf · danger: #ef4444 */
+    /* hallmark: custom · idea: "HISS-inspired kinetic 4-mode HK telemetry observatory" · paper: #111215 · cream: #F4F1EA · accent: #2dd4bf · danger: #ef4444 */
     :root {
-      --bg: #0b0e14;
-      --surface: #121722;
-      --surface-elevated: #192030;
-      --ink: #f3f1ec;
-      --muted: #9aa4b5;
-      --border: rgba(243, 241, 236, 0.12);
-      --accent: #2dd4bf;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Helvetica Neue", sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --radius: 12px;
+      --hero-bg: #C85A32;
+      --hero-ink: #FAF7F2;
+      --hero-muted: rgba(250, 247, 242, 0.76);
+      --hero-border: rgba(250, 247, 242, 0.24);
+      --hero-glass: rgba(20, 14, 12, 0.26);
+      --hero-pill-active-bg: #FAF7F2;
+      --hero-pill-active-ink: #1A1614;
+
+      --cream-bg: #F4F1EA;
+      --cream-ink: #141414;
+      --cream-muted: #57534E;
+      --cream-border: rgba(20, 20, 20, 0.14);
+
+      --dark-bg: #111215;
+      --dark-surface: #181A20;
+      --dark-elevated: #20232B;
+      --dark-ink: #F4F1EA;
+      --dark-muted: #9AA4B5;
+      --dark-border: rgba(244, 241, 234, 0.13);
+
+      --accent: #2DD4BF;
+      --warn: #F59E0B;
+      --danger: #EF4444;
+
+      --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
+      --font-serif: "Instrument Serif", "Noto Serif TC", Georgia, serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+    }
+
+    [data-mode="capital"] {
+      --hero-bg: #C85A32;
+      --hero-ink: #FAF7F2;
+      --hero-muted: rgba(250, 247, 242, 0.78);
+      --hero-border: rgba(250, 247, 242, 0.26);
+      --hero-glass: rgba(22, 12, 8, 0.28);
+      --hero-pill-active-bg: #FAF7F2;
+      --hero-pill-active-ink: #1F120D;
+    }
+    [data-mode="border"] {
+      --hero-bg: #F4D03F;
+      --hero-ink: #171614;
+      --hero-muted: rgba(23, 22, 20, 0.74);
+      --hero-border: rgba(23, 22, 20, 0.22);
+      --hero-glass: rgba(255, 255, 255, 0.38);
+      --hero-pill-active-bg: #171614;
+      --hero-pill-active-ink: #F4D03F;
+    }
+    [data-mode="transit"] {
+      --hero-bg: #A8E063;
+      --hero-ink: #121D11;
+      --hero-muted: rgba(18, 29, 17, 0.76);
+      --hero-border: rgba(18, 29, 17, 0.22);
+      --hero-glass: rgba(255, 255, 255, 0.34);
+      --hero-pill-active-bg: #121D11;
+      --hero-pill-active-ink: #A8E063;
+    }
+    [data-mode="alert"] {
+      --hero-bg: #14161B;
+      --hero-ink: #F4F1EA;
+      --hero-muted: rgba(244, 241, 234, 0.72);
+      --hero-border: rgba(244, 241, 234, 0.18);
+      --hero-glass: rgba(255, 255, 255, 0.06);
+      --hero-pill-active-bg: #EF4444;
+      --hero-pill-active-ink: #FAF7F2;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     html, body {
       margin: 0;
       padding: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--font-sans);
+      background: var(--dark-bg);
+      color: var(--dark-ink);
+      font-family: var(--font-display);
       font-size: 16px;
       line-height: 1.5;
       overflow-x: clip;
     }
 
-    .container {
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px 24px 48px;
-      display: grid;
-      gap: 20px;
+    a { color: inherit; text-decoration: none; }
+    button {
+      font-family: var(--font-display);
+      cursor: pointer;
+      border: 1px solid var(--hero-border);
+      background: transparent;
+      color: inherit;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease;
+    }
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
-    /* Header */
-    .topbar {
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Sticky Top Nav */
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--hero-bg);
+      color: var(--hero-ink);
+      border-bottom: 1px solid var(--hero-border);
+      transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1), color 320ms ease;
+    }
+    .nav-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 14px 24px;
       display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
     }
-    .brand h1 {
-      margin: 0;
-      font-size: clamp(1.35rem, 2.2vw, 1.85rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--ink);
+    .brand-mark {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
     }
-    .brand p {
-      margin: 4px 0 0;
-      font-size: 0.875rem;
-      color: var(--muted);
-    }
-    .actions {
+    .nav-links {
       display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .timestamp {
-      font-family: var(--font-mono);
-      font-size: 0.8125rem;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    button {
-      font-family: var(--font-sans);
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--ink);
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 14px;
-      cursor: pointer;
-      transition: background-color 140ms ease, border-color 140ms ease;
-    }
-    button:hover { border-color: rgba(243, 241, 236, 0.35); }
-    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    button.primary {
-      background: var(--accent);
-      color: #071312;
-      border-color: transparent;
+      gap: 24px;
+      font-size: 0.875rem;
       font-weight: 600;
     }
-    button.primary:hover { background: #5eead4; }
-    button.active-tab {
-      background: rgba(45, 212, 191, 0.16);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    /* Z-score anomaly strip */
-    .z-strip {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
-    @media (max-width: 900px) { .z-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 520px) { .z-strip { grid-template-columns: minmax(0, 1fr); } }
-
-    .z-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 14px;
+    @media (max-width: 780px) { .nav-links { display: none; } }
+    .nav-links a:hover { opacity: 0.72; }
+    .nav-actions {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 10px;
     }
-    .z-item.is-alert { border-color: rgba(239, 68, 68, 0.65); background: rgba(239, 68, 68, 0.09); }
-    .z-item.is-warn { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); }
-    .z-name { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
-    .z-status { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
-    .z-val { font-family: var(--font-mono); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .is-alert .z-val { color: var(--danger); }
-    .is-warn .z-val { color: var(--warn); }
-    .is-normal .z-val { color: var(--accent); }
-
-    /* 3D Map Hero Section */
-    .map-shell {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      display: grid;
-      grid-template-rows: auto 540px auto;
-    }
-    @media (max-width: 768px) { .map-shell { grid-template-rows: auto 420px auto; } }
-
-    .map-toolbar {
-      display: flex;
-      flex-wrap: wrap;
+    .anom-pill {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid var(--hero-border);
+      background: var(--hero-glass);
     }
-    .map-toolbar h2 {
-      margin: 0;
-      font-size: 1rem;
+    .cta-pill {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--hero-pill-active-bg);
+      color: var(--hero-pill-active-ink);
+      border-color: transparent;
+      font-size: 0.8125rem;
+      font-weight: 700;
+    }
+    .cta-pill:hover { transform: translateY(-1px); }
+
+    /* HERO SECTION (HISS 3-Column Kinetic Layout) */
+    .hero-stage {
+      position: relative;
+      min-height: calc(100svh - 60px);
+      background: var(--hero-bg);
+      color: var(--hero-ink);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      transition: background-color 460ms cubic-bezier(0.22, 1, 0.36, 1), color 320ms ease;
+    }
+    .hero-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(6rem, 22vw, 19rem);
+      letter-spacing: -0.05em;
+      line-height: 0.85;
+      color: currentColor;
+      opacity: 0.08;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .hero-grid {
+      position: relative;
+      z-index: 2;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 36px 24px 44px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 28px;
+      align-items: center;
+    }
+    @media (max-width: 1080px) {
+      .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 28px; }
+    }
+
+    /* Hero Left */
+    .hero-index {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
       font-weight: 600;
-      color: var(--ink);
+      color: var(--hero-muted);
+      margin-bottom: 10px;
     }
-    .map-controls {
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(2.8rem, 4.8vw, 4.5rem);
+      line-height: 0.98;
+      font-weight: 500;
+      font-style: italic;
+      letter-spacing: -0.02em;
+    }
+    .hero-desc {
+      margin: 16px 0 18px;
+      font-size: 1rem;
+      max-width: 42ch;
+      color: var(--hero-muted);
+    }
+    .hero-tags {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      align-items: center;
+      margin-bottom: 22px;
     }
-    .map-canvas-wrap {
+    .hero-tag {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--hero-border);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .hero-readout-label {
+      font-size: 0.75rem;
+      color: var(--hero-muted);
+    }
+    .hero-readout-val {
+      font-family: var(--font-mono);
+      font-size: clamp(1.65rem, 2.6vw, 2.3rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2px;
+    }
+
+    /* Hero Center Sculpture + Carousel */
+    .hero-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    .artifact-frame {
       position: relative;
+      width: min(370px, 78vw);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      padding: 10px;
+      border: 1px solid var(--hero-border);
+      background: radial-gradient(circle at 50% 42%, rgba(20, 22, 27, 0.96), rgba(11, 14, 20, 0.98));
+      box-shadow: 0 32px 72px rgba(0, 0, 0, 0.34);
+      overflow: hidden;
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .artifact-frame img {
       width: 100%;
       height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
     }
-    #hkMap { width: 100%; height: 100%; }
-
-    .map-legend {
+    .carousel-bar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 10px 16px;
-      border-top: 1px solid var(--border);
-      font-size: 0.8125rem;
-      color: var(--muted);
+      gap: 6px;
+      flex-wrap: nowrap;
+      justify-content: center;
     }
-    .legend-items {
-      display: flex;
-      flex-wrap: wrap;
+    @media (max-width: 520px) { .carousel-bar { flex-wrap: wrap; } }
+    .arrow-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      background: var(--hero-glass);
+      flex-shrink: 0;
+    }
+    .mode-pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--hero-glass);
+      white-space: nowrap;
+    }
+    .mode-pill.is-active {
+      background: var(--hero-pill-active-bg);
+      color: var(--hero-pill-active-ink);
+      border-color: transparent;
+    }
+    .counter-text {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--hero-muted);
+      margin-left: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Hero Right: Glassmorphic PULSE LAB Card */
+    .pulse-lab {
+      background: var(--hero-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--hero-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: grid;
       gap: 16px;
-      align-items: center;
     }
-    .swatch {
-      display: inline-block;
-      width: 11px;
-      height: 11px;
-      border-radius: 3px;
-      margin-right: 6px;
-      vertical-align: -1px;
-    }
-
-    /* MapLibre custom dark tooltip */
-    .maplibregl-popup-content {
-      background: rgba(27, 27, 48, 0.97) !important;
-      color: var(--ink) !important;
-      border: 1px solid rgba(202, 192, 240, 0.35) !important;
-      border-radius: 10px !important;
-      padding: 12px 14px !important;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important;
-      font-family: var(--font-sans) !important;
-      min-width: 230px;
-    }
-    .maplibregl-popup-tip { display: none !important; }
-    .tip-title { font-size: 0.9375rem; font-weight: 700; margin-bottom: 6px; color: var(--ink); }
-    .tip-row {
+    .lab-head {
       display: flex;
       justify-content: space-between;
-      gap: 12px;
-      font-size: 0.8125rem;
-      padding: 3px 0;
-      border-bottom: 1px solid rgba(243, 241, 236, 0.08);
+      align-items: baseline;
+      border-bottom: 1px solid var(--hero-border);
+      padding-bottom: 10px;
     }
-    .tip-row:last-child { border-bottom: none; }
-    .tip-label { color: var(--muted); }
-    .tip-val { font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
-    .tip-danger { color: var(--danger); }
-    .tip-ok { color: var(--accent); }
-    .tip-warn { color: var(--warn); }
+    .lab-title {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .lab-mode-name {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 1.25rem;
+    }
+    .lab-block-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--hero-muted);
+      margin-bottom: 6px;
+    }
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .seg-btn {
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      text-align: center;
+      background: transparent;
+    }
+    .seg-btn.active-tab {
+      background: var(--hero-pill-active-bg);
+      color: var(--hero-pill-active-ink);
+      border-color: transparent;
+    }
+    .z-list-mini {
+      display: grid;
+      gap: 7px;
+    }
+    .z-mini-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8125rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--hero-border);
+    }
+    .z-mini-row.is-alert {
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.22);
+    }
+    .lab-cta-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
 
-    /* KPI Grid */
+    /* SECTION 2: WARM CREAM ATLAS ("十八區。實時脈動。") */
+    .cream-band {
+      background: var(--cream-bg);
+      color: var(--cream-ink);
+      padding: 72px 24px 80px;
+    }
+    .band-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: grid;
+      gap: 28px;
+    }
+    .editorial-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+      gap: 24px;
+      align-items: end;
+    }
+    @media (max-width: 860px) { .editorial-head { grid-template-columns: minmax(0, 1fr); } }
+    .mega-heading {
+      margin: 0;
+      font-size: clamp(2.4rem, 5.2vw, 4.4rem);
+      font-weight: 800;
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+    }
+    .editorial-blurb {
+      margin: 0;
+      font-size: 0.95rem;
+      color: var(--cream-muted);
+      max-width: 46ch;
+    }
+    .atlas-shell {
+      border: 1px solid var(--cream-border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: #10141C;
+      box-shadow: 0 20px 50px rgba(20, 20, 20, 0.10);
+    }
+    .atlas-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: #FFFFFF;
+      color: var(--cream-ink);
+      border-bottom: 1px solid var(--cream-border);
+    }
+    .atlas-toolbar button {
+      border-color: var(--cream-border);
+      color: var(--cream-ink);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .atlas-toolbar button.active-tab {
+      background: var(--cream-ink);
+      color: var(--cream-bg);
+      border-color: var(--cream-ink);
+    }
+
+    /* SECTION 3: DARK TELEMETRY & HISTORY REPLAY */
+    .dark-band {
+      background: var(--dark-bg);
+      color: var(--dark-ink);
+      padding: 72px 24px 64px;
+    }
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -236,10 +481,10 @@
     @media (max-width: 560px) { .kpi-grid { grid-template-columns: minmax(0, 1fr); } }
 
     .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
+      background: var(--dark-surface);
+      border: 1px solid var(--dark-border);
+      border-radius: var(--radius-md);
+      padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -249,154 +494,116 @@
       justify-content: space-between;
       align-items: center;
       font-size: 0.8125rem;
-      color: var(--muted);
+      color: var(--dark-muted);
+      gap: 8px;
     }
     .kpi-figure {
       font-family: var(--font-mono);
-      font-size: 1.5rem;
+      font-size: 1.55rem;
       font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
+      color: var(--dark-ink);
     }
-    .kpi-sub {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
+    .kpi-sub { font-family: var(--font-mono); font-size: 0.75rem; color: var(--dark-muted); }
     .kpi-foot {
       margin-top: auto;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      border-top: 1px solid var(--dark-border);
       display: flex;
       justify-content: space-between;
       gap: 8px;
       font-size: 0.75rem;
-      color: var(--muted);
+      color: var(--dark-muted);
       font-family: var(--font-mono);
     }
 
-    /* Historical Replay & Date Picker Bar */
+    /* History Replay Panel */
     .history-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
+      background: var(--dark-surface);
+      border: 1px solid var(--dark-border);
+      border-radius: var(--radius-md);
+      padding: 18px;
       display: grid;
-      gap: 12px;
+      gap: 14px;
     }
     .history-top {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 12px;
     }
-    .history-title-group {
+    .history-controls {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-    .history-title-group h2 {
-      margin: 0;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      color: var(--ink);
-    }
-    .preset-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .date-picker-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       gap: 8px;
+      align-items: center;
+    }
+    .history-controls button {
+      border-color: var(--dark-border);
+      border-radius: 8px;
+      padding: 6px 12px;
       font-size: 0.8125rem;
-      color: var(--muted);
+      font-weight: 600;
+      background: var(--dark-elevated);
+    }
+    .history-controls button.active-tab {
+      background: rgba(45, 212, 191, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
     }
     .date-input {
-      font-family: var(--font-mono);
-      font-size: 0.8125rem;
-      color: var(--ink);
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
+      background: var(--dark-elevated);
+      color: var(--dark-ink);
+      border: 1px solid var(--dark-border);
       border-radius: 8px;
-      padding: 6px 10px;
-      color-scheme: dark;
-    }
-    .date-input:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+      padding: 5px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
     }
     .replay-bar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
     }
     .replay-slider {
-      flex: 1 1 220px;
+      flex: 1;
+      min-width: 180px;
       accent-color: var(--accent);
       cursor: pointer;
-      height: 6px;
-    }
-    .replay-slider:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 4px;
     }
     .replay-readout {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
     }
     @media (max-width: 1024px) { .replay-readout { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 560px) { .replay-readout { grid-template-columns: minmax(0, 1fr); } }
     .replay-cell {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      background: var(--dark-elevated);
+      border: 1px solid var(--dark-border);
+      border-radius: 10px;
       padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 3px;
     }
-    .replay-label {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .replay-val {
-      font-family: var(--font-mono);
-      font-size: 0.875rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
-    }
-    .replay-sub {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
+    .replay-label { font-size: 0.75rem; color: var(--dark-muted); }
+    .replay-val { font-family: var(--font-mono); font-size: 0.9375rem; font-weight: 700; }
+    .replay-sub { font-family: var(--font-mono); font-size: 0.75rem; color: var(--dark-muted); }
 
-    /* Charts Row */
+    /* Charts & Details */
     .charts-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
     }
     @media (max-width: 960px) { .charts-grid { grid-template-columns: minmax(0, 1fr); } }
-
-    .chart-box { height: 240px; position: relative; }
+    .chart-box { height: 250px; position: relative; }
     .band-bar {
       width: 100%;
       height: 8px;
-      background: var(--surface-elevated);
+      background: var(--dark-elevated);
       border-radius: 999px;
       position: relative;
       overflow: hidden;
@@ -404,7 +611,7 @@
     .band-fill {
       position: absolute;
       inset: 0;
-      background: linear-gradient(90deg, rgba(45, 212, 191, 0.45), rgba(245, 158, 11, 0.35), rgba(239, 68, 68, 0.5));
+      background: linear-gradient(90deg, rgba(45, 212, 191, 0.5), rgba(245, 158, 11, 0.4), rgba(239, 68, 68, 0.55));
     }
     .band-dot {
       position: absolute;
@@ -413,210 +620,516 @@
       width: 10px;
       height: 10px;
       border-radius: 50%;
-      background: var(--ink);
+      background: var(--dark-ink);
     }
 
-    /* Bottom Tables */
     .details-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
     }
     @media (max-width: 1024px) { .details-grid { grid-template-columns: minmax(0, 1fr); } }
-
     .list-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 7px 0;
-      border-bottom: 1px solid rgba(243, 241, 236, 0.07);
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(244, 241, 234, 0.08);
       font-size: 0.8125rem;
     }
     .list-row:last-child { border-bottom: none; }
     .scroll-list { max-height: 290px; overflow-y: auto; padding-right: 4px; }
 
+    /* SECTION 4: TICKER + MANIFESTO + GIANT WORDMARK FOOTER */
+    .marquee-strip {
+      border-top: 1px solid var(--dark-border);
+      border-bottom: 1px solid var(--dark-border);
+      background: #0D0E12;
+      padding: 12px 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .marquee-track {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--dark-muted);
+      animation: ticker-scroll 28s linear infinite;
+    }
+    @keyframes ticker-scroll {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+    .site-footer {
+      background: #0B0C0F;
+      color: var(--dark-ink);
+      padding: 64px 24px 24px;
+    }
+    .manifesto-grid {
+      max-width: 1360px;
+      margin: 0 auto 56px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.5fr) minmax(0, 0.9fr);
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .manifesto-grid { grid-template-columns: minmax(0, 1fr); } }
+    .manifesto-quote {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(1.75rem, 3.2vw, 2.7rem);
+      line-height: 1.15;
+    }
+    .wordmark-giant {
+      max-width: 1360px;
+      margin: 0 auto;
+      font-size: clamp(3.4rem, 13vw, 11.5rem);
+      font-weight: 800;
+      letter-spacing: -0.05em;
+      line-height: 0.85;
+      color: var(--cream-bg);
+      user-select: none;
+    }
+    .footer-meta {
+      max-width: 1360px;
+      margin: 18px auto 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--dark-border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--dark-muted);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+      .marquee-track { animation: none; }
     }
   </style>
 </head>
-<body>
-  <main class="container">
-    <header class="topbar">
-      <div class="brand">
-        <h1>香港實時運行與統計觀測站</h1>
-        <p>直連金管局、入境處、運輸署、港鐵、天文台、環保署及醫管局開放數據</p>
+<body data-mode="capital">
+
+  <!-- Sticky Navigation -->
+  <nav class="site-nav" aria-label="主導覽">
+    <div class="nav-inner">
+      <a href="#top" class="brand-mark">HK PULSE°</a>
+      <div class="nav-links">
+        <a href="#top">即時脈動</a>
+        <a href="#atlas-section">十八區全圖</a>
+        <a href="#history-section">歷史回放</a>
+        <a href="#details-section">城市詳情</a>
       </div>
-      <div class="actions">
-        <span id="updatedAt" class="timestamp">正在連線官方數據源...</span>
-        <button class="primary" onclick="loadSnapshot()">立即更新</button>
+      <div class="nav-actions">
+        <span id="navAnomalyPill" class="anom-pill">掃描中</span>
+        <button class="cta-pill" onclick="loadSnapshot()">立即更新</button>
       </div>
-    </header>
+    </div>
+  </nav>
 
-    <section class="z-strip" id="zSignals" aria-label="統計異常偵測">
-      <div class="z-item is-normal"><div><div class="z-name">計算中</div><div class="z-status">比對過去 90 日分佈</div></div><div class="z-val">--</div></div>
-    </section>
+  <!-- SECTION 1: HISS-Inspired Kinetic 4-Mode Hero -->
+  <header id="top" class="hero-stage">
+    <div id="heroWatermark" class="hero-watermark" aria-hidden="true">CAPITAL</div>
 
-    <section class="map-shell" aria-label="香港即時數據地圖" style="display:block">
-      <iframe id="liveAtlas" title="香港全圖：即時地點及分區資料" src="/static/atlas/index.html" style="display:block;width:100%;height:clamp(530px,78svh,820px);border:0"></iframe>
-        </section>
-
-    <!-- KPI Grid -->
-    <section class="kpi-grid">
-      <article class="panel">
-        <div class="panel-head"><span>銀行體系總結餘（資金水位）</span><span id="capDate" class="timestamp">--</span></div>
-        <div id="aggBalance" class="kpi-figure">--</div>
-        <div id="aggBalanceStat" class="kpi-sub">--</div>
-        <div class="kpi-foot">
-          <span>1M HIBOR: <strong id="hibor1m">--</strong></span>
-          <span>隔夜: <strong id="hiborOn">--</strong></span>
+    <div class="hero-grid">
+      <!-- Left Editorial Telemetry -->
+      <div>
+        <div id="heroIndex" class="hero-index">01 — 銀行體系流動性</div>
+        <h1 id="heroTitle" class="hero-title">資金脈動</h1>
+        <p id="heroDesc" class="hero-desc">
+          實時追蹤香港金融管理局銀行體系總結餘、港元拆息（HIBOR）與聯繫匯率強弱方區間，捕捉資金進出水位。
+        </p>
+        <div id="heroTags" class="hero-tags">
+          <span class="hero-tag">HKMA 金管局</span>
+          <span class="hero-tag">90日 Z-SCORE</span>
+          <span class="hero-tag">強弱方 7.75–7.85</span>
         </div>
-      </article>
+        <div class="hero-readout-label" id="heroReadoutLabel">最新銀行體系總結餘</div>
+        <div class="hero-readout-val" id="heroReadoutVal">載入官方數據中...</div>
+      </div>
 
-      <article class="panel">
-        <div class="panel-head"><span>全港單日出入境總人次</span><span id="immDate" class="timestamp">--</span></div>
-        <div id="totalCrossings" class="kpi-figure">--</div>
-        <div id="crossingStat" class="kpi-sub">--</div>
-        <div class="kpi-foot">
-          <span>港人淨流出: <strong id="hkNetOut">--</strong></span>
-          <span>訪客入境: <strong id="visIn">--</strong></span>
+      <!-- Center Nano Banana 3D Sculpture + Mode Carousel -->
+      <div class="hero-center">
+        <div class="artifact-frame" id="artifactFrame">
+          <img src="/static/assets/hk-pulse-hero.jpg" alt="香港維港金融與城市脈動 3D 透明玻璃雕塑" />
         </div>
-      </article>
-
-      <article class="panel">
-        <div class="panel-head"><span>主要幹道平均車速</span><span class="timestamp">即時</span></div>
-        <div id="avgSpeed" class="kpi-figure">--</div>
-        <div id="carparkSummary" class="kpi-sub">--</div>
-        <div class="kpi-foot">
-          <span>紅隧 <strong id="chtEta">--</strong></span>
-          <span>東隧 <strong id="ehtEta">--</strong></span>
-          <span>西隧 <strong id="whtEta">--</strong></span>
+        <div class="carousel-bar" role="group" aria-label="切換觀測主題">
+          <button class="arrow-btn" onclick="stepMode(-1)" aria-label="上一個主題">&larr;</button>
+          <button class="mode-pill is-active" data-mode-btn="capital" onclick="setMode('capital')">01 資金</button>
+          <button class="mode-pill" data-mode-btn="border" onclick="setMode('border')">02 口岸</button>
+          <button class="mode-pill" data-mode-btn="transit" onclick="setMode('transit')">03 動脈</button>
+          <button class="mode-pill" data-mode-btn="alert" onclick="setMode('alert')">04 負荷</button>
+          <button class="arrow-btn" onclick="stepMode(1)" aria-label="下一個主題">&rarr;</button>
+          <span id="modeCounter" class="counter-text">01 / 04</span>
         </div>
-      </article>
+      </div>
 
-      <article class="panel">
-        <div class="panel-head"><span>天氣環境與急症室負荷</span><span id="warnBadge" class="timestamp">--</span></div>
-        <div class="kpi-figure"><span id="tempVal">--</span> <span id="aqhiVal" style="font-size:0.875rem;color:var(--muted)">AQHI --</span></div>
-        <div id="aedSummary" class="kpi-sub">--</div>
-        <div class="kpi-foot">
-          <span>濕度: <strong id="humVal">--</strong></span>
-          <span>最大雨量: <strong id="rainVal">--</strong></span>
+      <!-- Right Glassmorphic PULSE LAB Card -->
+      <aside class="pulse-lab" aria-label="即時統計異常實驗室">
+        <div class="lab-head">
+          <span class="lab-title">PULSE LAB / 統計異常監測</span>
+          <span id="labModeName" class="lab-mode-name">資金脈動</span>
         </div>
-      </article>
-    </section>
 
-    <!-- Historical Replay / Date Picker Controls -->
-    <section class="history-panel" aria-label="歷史趨勢與回放控制台">
-      <div class="history-top">
-        <div class="history-title-group">
-          <h2>金管局及入境處歷史趨勢與逐日回放</h2>
-          <div class="preset-tabs">
+        <div>
+          <div class="lab-block-label">統計分析視窗（同步下方歷史圖表）</div>
+          <div class="seg-group">
+            <button id="labWin30d" class="seg-btn" onclick="selectHistoryWindow('30d')">30 日</button>
+            <button id="labWin90d" class="seg-btn active-tab" onclick="selectHistoryWindow('90d')">90 日</button>
+            <button id="labWin1y" class="seg-btn" onclick="selectHistoryWindow('1y')">1 年</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="lab-block-label">90 日 Z-SCORE 實時警報（|Z| ≥ 2 為顯著異常）</div>
+          <div id="zSignals" class="z-list-mini">
+            <div class="z-mini-row"><span>正在讀取統計指標...</span><span class="mono">--</span></div>
+          </div>
+        </div>
+
+        <div class="lab-cta-row">
+          <a href="#atlas-section" style="text-align:center;padding:9px 10px;border-radius:10px;background:var(--hero-pill-active-bg);color:var(--hero-pill-active-ink);font-size:0.8125rem;font-weight:700">檢視全港地圖</a>
+          <a href="#history-section" style="text-align:center;padding:9px 10px;border-radius:10px;border:1px solid var(--hero-border);font-size:0.8125rem;font-weight:700">歷史趨勢回放</a>
+        </div>
+        <div id="updatedAt" class="mono" style="font-size:0.72rem;color:var(--hero-muted)">正在連線官方數據源...</div>
+      </aside>
+    </div>
+  </header>
+
+  <!-- SECTION 2: WARM CREAM ATLAS BAND ("十八區。實時脈動。") -->
+  <section id="atlas-section" class="cream-band" aria-label="香港十八區實時地圖">
+    <div class="band-inner">
+      <div class="editorial-head">
+        <h2 class="mega-heading">十八區。<br/>實時脈動。</h2>
+        <p class="editorial-blurb">
+          將滑鼠移至香港任何分區、公立醫院急症室、陸路過關口岸或過海隧道，即時讀取輪候時間、排隊狀態與空氣指標；異常高壓點位自動標紅提示。
+        </p>
+      </div>
+
+      <div class="atlas-shell">
+        <div class="atlas-toolbar">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <button id="btnFilterAll" class="active-tab" onclick="setAtlasFilter('all')">全部圖層</button>
+            <button id="btnFilterHospital" onclick="setAtlasFilter('hospital')">急症室醫療</button>
+            <button id="btnFilterPort" onclick="setAtlasFilter('port')">出入境口岸</button>
+            <button id="btnFilterTunnel" onclick="setAtlasFilter('tunnel')">過海隧道</button>
+          </div>
+          <button onclick="resetAtlasView()">重置地圖視角</button>
+        </div>
+        <iframe id="liveAtlas" title="香港全圖：即時地點及分區資料" src="/static/atlas/index.html" style="display:block;width:100%;height:clamp(520px,74svh,780px);border:0"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: DARK TELEMETRY, HISTORY REPLAY & DETAILS -->
+  <section id="history-section" class="dark-band">
+    <div class="band-inner">
+      <!-- KPI Grid -->
+      <div class="kpi-grid">
+        <article class="panel">
+          <div class="panel-head"><span>銀行體系總結餘（資金水位）</span><span id="capDate" class="mono">--</span></div>
+          <div id="aggBalance" class="kpi-figure">--</div>
+          <div id="aggBalanceStat" class="kpi-sub">--</div>
+          <div class="kpi-foot">
+            <span>1M HIBOR: <strong id="hibor1m">--</strong></span>
+            <span>隔夜: <strong id="hiborOn">--</strong></span>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head"><span>全港單日出入境總人次</span><span id="immDate" class="mono">--</span></div>
+          <div id="totalCrossings" class="kpi-figure">--</div>
+          <div id="crossingStat" class="kpi-sub">--</div>
+          <div class="kpi-foot">
+            <span>港人淨流出: <strong id="hkNetOut">--</strong></span>
+            <span>訪客入境: <strong id="visIn">--</strong></span>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head"><span>主要幹道平均車速</span><span class="mono">即時</span></div>
+          <div id="avgSpeed" class="kpi-figure">--</div>
+          <div id="carparkSummary" class="kpi-sub">--</div>
+          <div class="kpi-foot">
+            <span>紅隧 <strong id="chtEta">--</strong></span>
+            <span>東隧 <strong id="ehtEta">--</strong></span>
+            <span>西隧 <strong id="whtEta">--</strong></span>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head"><span>天氣環境與急症室負荷</span><span id="warnBadge" class="mono">--</span></div>
+          <div class="kpi-figure"><span id="tempVal">--</span> <span id="aqhiVal" style="font-size:0.875rem;color:var(--dark-muted)">AQHI --</span></div>
+          <div id="aedSummary" class="kpi-sub">--</div>
+          <div class="kpi-foot">
+            <span>濕度: <strong id="humVal">--</strong></span>
+            <span>最大雨量: <strong id="rainVal">--</strong></span>
+          </div>
+        </article>
+      </div>
+
+      <!-- Historical Replay & Date Picker -->
+      <section class="history-panel" aria-label="歷史趨勢與回放控制台">
+        <div class="history-top">
+          <div>
+            <h2 style="margin:0;font-size:1.05rem;font-weight:700">歷史趨勢與日期回放</h2>
+            <p style="margin:2px 0 0;font-size:0.8125rem;color:var(--dark-muted)">切換時間窗口、指定日期區間，或拖動滑桿與點擊圖表同步檢視當日金管局與入境處數據</p>
+          </div>
+          <div class="history-controls">
             <button id="btnWin30d" onclick="selectHistoryWindow('30d')">30 日</button>
             <button id="btnWin90d" class="active-tab" onclick="selectHistoryWindow('90d')">90 日</button>
             <button id="btnWin1y" onclick="selectHistoryWindow('1y')">1 年</button>
+            <input id="histStart" class="date-input" type="date" aria-label="開始日期" />
+            <span style="color:var(--dark-muted);font-size:0.75rem">至</span>
+            <input id="histEnd" class="date-input" type="date" aria-label="結束日期" />
+            <button onclick="applyCustomDateRange()">套用區間</button>
+            <button id="btnReplayPlay" onclick="toggleReplay()">自動回放</button>
+            <button onclick="resetHistoryToLive()">回到最新</button>
           </div>
         </div>
-        <div class="date-picker-group">
-          <label for="histStart">起</label>
-          <input id="histStart" class="date-input" type="date" />
-          <label for="histEnd">止</label>
-          <input id="histEnd" class="date-input" type="date" />
-          <button onclick="applyCustomDateRange()">套用區間</button>
-          <button onclick="resetHistoryToLive()">回到最新 90 日</button>
-        </div>
-      </div>
 
-      <div class="replay-bar">
-        <button id="btnReplayPlay" class="primary" onclick="toggleReplay()">自動回放</button>
-        <input id="replaySlider" class="replay-slider" type="range" min="0" max="0" value="0" aria-label="歷史日期回放滑桿" oninput="onReplayScrub(this.value)" />
-        <span id="replayDateBadge" class="timestamp">載入歷史序列中...</span>
-      </div>
+        <div class="replay-bar">
+          <input id="replaySlider" class="replay-slider" type="range" min="0" max="0" value="0" aria-label="歷史日期回放滑桿" oninput="onReplayScrub(this.value)" />
+          <span id="replayDateBadge" class="mono" style="font-size:0.8125rem;color:var(--dark-muted)">載入歷史序列中...</span>
+        </div>
 
-      <div class="replay-readout">
-        <div class="replay-cell">
-          <span class="replay-label">回放指定日期</span>
-          <span id="rpDateVal" class="replay-val">--</span>
-          <span id="rpDateNote" class="replay-sub">滑動上方時間軸或點擊圖表</span>
+        <div class="replay-readout">
+          <div class="replay-cell">
+            <span class="replay-label">回放指定日期</span>
+            <span id="rpDateVal" class="replay-val">--</span>
+            <span id="rpDateNote" class="replay-sub">滑動上方時間軸或點擊圖表</span>
+          </div>
+          <div class="replay-cell">
+            <span class="replay-label">當日銀行流動性與拆息</span>
+            <span id="rpCapVal" class="replay-val">--</span>
+            <span id="rpCapSub" class="replay-sub">--</span>
+          </div>
+          <div class="replay-cell">
+            <span class="replay-label">當日全港出入境人次</span>
+            <span id="rpImmVal" class="replay-val">--</span>
+            <span id="rpImmSub" class="replay-sub">--</span>
+          </div>
+          <div class="replay-cell">
+            <span class="replay-label">當日最繁忙管制站</span>
+            <span id="rpPortsVal" class="replay-val">--</span>
+            <span id="rpPortsSub" class="replay-sub">--</span>
+          </div>
         </div>
-        <div class="replay-cell">
-          <span class="replay-label">當日銀行流動性與拆息</span>
-          <span id="rpCapVal" class="replay-val">--</span>
-          <span id="rpCapSub" class="replay-sub">--</span>
-        </div>
-        <div class="replay-cell">
-          <span class="replay-label">當日全港出入境人次</span>
-          <span id="rpImmVal" class="replay-val">--</span>
-          <span id="rpImmSub" class="replay-sub">--</span>
-        </div>
-        <div class="replay-cell">
-          <span class="replay-label">當日最繁忙管制站</span>
-          <span id="rpPortsVal" class="replay-val">--</span>
-          <span id="rpPortsSub" class="replay-sub">--</span>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Charts -->
-    <section class="charts-grid">
-      <article class="panel">
-        <div class="panel-head">
-          <strong id="capChartTitle" style="color:var(--ink);font-size:0.9375rem">資金進出口與拆息（近 90 日）</strong>
-          <span id="capCorr" class="timestamp"></span>
-        </div>
-        <div class="chart-box"><canvas id="capitalChart"></canvas></div>
-        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--muted)">
-          <span>強方 7.75</span>
-          <span class="timestamp">區間末 USD/HKD：<strong id="usdSpot" style="color:var(--ink)">--</strong></span>
-          <span>弱方 7.85</span>
-        </div>
-        <div class="band-bar"><div class="band-fill"></div><div id="fxMarker" class="band-dot" style="left:50%"></div></div>
-      </article>
+      <!-- Dual Charts -->
+      <section class="charts-grid">
+        <article class="panel">
+          <div class="panel-head">
+            <strong id="capChartTitle" style="color:var(--dark-ink);font-size:0.9375rem">資金進出口與拆息（近 90 日）</strong>
+            <span id="capCorr" class="mono"></span>
+          </div>
+          <div class="chart-box"><canvas id="capitalChart"></canvas></div>
+          <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--dark-muted)">
+            <span>強方 7.75</span>
+            <span class="mono">區間末 USD/HKD：<strong id="usdSpot" style="color:var(--dark-ink)">--</strong></span>
+            <span>弱方 7.85</span>
+          </div>
+          <div class="band-bar"><div class="band-fill"></div><div id="fxMarker" class="band-dot" style="left:50%"></div></div>
+        </article>
 
-      <article class="panel">
-        <div class="panel-head">
-          <strong id="immChartTitle" style="color:var(--ink);font-size:0.9375rem">出入境人流統計分析（近 90 日）</strong>
-          <span id="immCorr" class="timestamp"></span>
-        </div>
-        <div class="chart-box"><canvas id="immChart"></canvas></div>
-        <div id="wkCompare" class="kpi-foot" style="border-top:1px solid var(--border);padding-top:8px"></div>
-      </article>
-    </section>
+        <article class="panel">
+          <div class="panel-head">
+            <strong id="immChartTitle" style="color:var(--dark-ink);font-size:0.9375rem">出入境人流統計分析（近 90 日）</strong>
+            <span id="immCorr" class="mono"></span>
+          </div>
+          <div class="chart-box"><canvas id="immChart"></canvas></div>
+          <div id="wkCompare" class="kpi-foot"></div>
+        </article>
+      </section>
 
-    <!-- Bottom Details -->
-    <section class="details-grid">
-      <article class="panel">
-        <div class="panel-head"><strong style="color:var(--ink);font-size:0.9375rem">主要走廊車速與港鐵班次</strong></div>
-        <div id="corridorList"></div>
-        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
-          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:6px">轉乘樞紐下一班車（分鐘）</div>
-          <div id="mtrList" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div>
-        </div>
-      </article>
+      <!-- Bottom Details -->
+      <section id="details-section" class="details-grid">
+        <article class="panel">
+          <div class="panel-head"><strong style="color:var(--dark-ink);font-size:0.9375rem">主要走廊車速與港鐵班次</strong></div>
+          <div id="corridorList"></div>
+          <div style="margin-top:8px;padding-top:10px;border-top:1px solid var(--dark-border)">
+            <div style="font-size:0.75rem;color:var(--dark-muted);margin-bottom:6px">轉乘樞紐下一班車（分鐘）</div>
+            <div id="mtrList" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div>
+          </div>
+        </article>
 
-      <article class="panel">
-        <div class="panel-head"><strong style="color:var(--ink);font-size:0.9375rem">主要管制站流量與排隊</strong></div>
-        <div id="portList" class="scroll-list"></div>
-      </article>
+        <article class="panel">
+          <div class="panel-head"><strong style="color:var(--dark-ink);font-size:0.9375rem">主要管制站流量與排隊</strong></div>
+          <div id="portList" class="scroll-list"></div>
+        </article>
 
-      <article class="panel">
-        <div class="panel-head">
-          <strong style="color:var(--ink);font-size:0.9375rem">公立醫院急症室實時輪候</strong>
-          <span id="aedStatsTag" class="timestamp"></span>
-        </div>
-        <div id="aedList" class="scroll-list"></div>
-      </article>
-    </section>
-  </main>
+        <article class="panel">
+          <div class="panel-head">
+            <strong style="color:var(--dark-ink);font-size:0.9375rem">公立醫院急症室實時輪候</strong>
+            <span id="aedStatsTag" class="mono"></span>
+          </div>
+          <div id="aedList" class="scroll-list"></div>
+        </article>
+      </section>
+    </div>
+  </section>
+
+  <!-- SECTION 4: MARQUEE + MANIFESTO + GIANT WORDMARK FOOTER -->
+  <div class="marquee-strip" aria-hidden="true">
+    <div class="marquee-track">
+      HKMA AGGREGATE BALANCE / HIBOR 1M / IMMD DAILY CROSSINGS / TDAS TUNNEL SPEEDS / MTR NEXT TRAIN / HA AED WAIT TIMES / EPD AQHI / HKO WEATHER /
+      HKMA AGGREGATE BALANCE / HIBOR 1M / IMMD DAILY CROSSINGS / TDAS TUNNEL SPEEDS / MTR NEXT TRAIN / HA AED WAIT TIMES / EPD AQHI / HKO WEATHER /
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="manifesto-grid">
+      <div class="mono" style="font-size:0.75rem;color:var(--dark-muted)">OBSERVATORY MANIFESTO</div>
+      <blockquote class="manifesto-quote">
+        城市運作不該只靠感覺。把資金水位、口岸脈動、路面車速與公院負荷放在同一張時間軸上，香港的每一次呼吸都有數可循。
+      </blockquote>
+      <p style="margin:0;font-size:0.875rem;color:var(--dark-muted)">
+        全站直接串接香港金融管理局、入境事務處、運輸署、港鐵、天文台、環保署及醫管局公開 API，零商業中介、每 60 秒自動刷新。
+      </p>
+    </div>
+    <div class="wordmark-giant">HK PULSE°</div>
+    <div class="footer-meta">
+      <span>HONG KONG REAL-TIME URBAN &amp; FINANCIAL TELEMETRY</span>
+      <span>DATA SOURCES: HKMA / IMMD / TDAS / MTR / HKO / EPD / HA</span>
+    </div>
+  </footer>
 
 <script>
+const MODES = {
+  capital: {
+    idx: "01 / 04",
+    subtitle: "01 — 銀行體系流動性",
+    title: "資金脈動",
+    watermark: "CAPITAL",
+    desc: "實時追蹤香港金融管理局銀行體系總結餘、港元拆息（HIBOR）與聯繫匯率強弱方區間，捕捉資金進出水位。",
+    tags: ["HKMA 金管局", "90日 Z-SCORE", "聯繫匯率 7.75–7.85"],
+    readoutLabel: "最新銀行體系總結餘 / 1M HIBOR",
+  },
+  border: {
+    idx: "02 / 04",
+    subtitle: "02 — 陸海空出入境流量",
+    title: "口岸人流",
+    watermark: "BORDER",
+    desc: "對比香港居民淨出境與訪客入境的每日動態，結合平日與週末統計分佈及主要管制站實時輪候。",
+    tags: ["IMMD 入境處", "港人淨流出", "平日 VS 週末"],
+    readoutLabel: "最新單日全港出入境總人次",
+  },
+  transit: {
+    idx: "03 / 04",
+    subtitle: "03 — 路面走廊與鐵路網絡",
+    title: "城市動脈",
+    watermark: "TRANSIT",
+    desc: "同步監測紅隧、東隧、西隧過海時間、四大主幹道實時車速、全港停車場空位與港鐵下一班車。",
+    tags: ["TDAS 運輸署", "三條過海隧道", "MTR 實時班次"],
+    readoutLabel: "主要幹道平均車速 / 紅隧預計時間",
+  },
+  alert: {
+    idx: "04 / 04",
+    subtitle: "04 — 醫療負荷與環境指數",
+    title: "城市負荷",
+    watermark: "ALERT",
+    desc: "即時統計全港 18 間公立醫院急症室輪候中位數與標準差，配合天文台警告與各區空氣質素健康指數。",
+    tags: ["HA 醫管局", "18 間急症室", "HKO 天文台 & AQHI"],
+    readoutLabel: "公立醫院急症室中位輪候時間",
+  },
+};
+const MODE_ORDER = ["capital", "border", "transit", "alert"];
+let currentMode = "capital";
+let latestSnapshot = null;
 let latestMap = null;
-function syncAtlas() {
-  if (latestMap) document.getElementById('liveAtlas').contentWindow.postMessage({type:'hk-pulse-map', map:latestMap}, location.origin);
-}
-document.getElementById('liveAtlas').addEventListener('load', syncAtlas);
 let capChart = null;
 let immChart = null;
+
+function setMode(mode) {
+  if (!MODES[mode]) return;
+  currentMode = mode;
+  document.body.setAttribute("data-mode", mode);
+  const m = MODES[mode];
+  document.getElementById("heroWatermark").textContent = m.watermark;
+  document.getElementById("heroIndex").textContent = m.subtitle;
+  document.getElementById("heroTitle").textContent = m.title;
+  document.getElementById("heroDesc").textContent = m.desc;
+  document.getElementById("heroReadoutLabel").textContent = m.readoutLabel;
+  document.getElementById("modeCounter").textContent = m.idx;
+  document.getElementById("labModeName").textContent = m.title;
+  document.getElementById("heroTags").innerHTML = m.tags.map(t => `<span class="hero-tag">${t}</span>`).join("");
+  document.querySelectorAll("[data-mode-btn]").forEach(btn => {
+    btn.classList.toggle("is-active", btn.getAttribute("data-mode-btn") === mode);
+  });
+  updateHeroReadout();
+}
+
+function stepMode(delta) {
+  const idx = MODE_ORDER.indexOf(currentMode);
+  const next = (idx + delta + MODE_ORDER.length) % MODE_ORDER.length;
+  setMode(MODE_ORDER[next]);
+}
+
+function updateHeroReadout() {
+  const el = document.getElementById("heroReadoutVal");
+  if (!latestSnapshot) return;
+  const d = latestSnapshot;
+  if (currentMode === "capital") {
+    const bal = ((d.capital || {}).stats || {}).aggregate_balance?.latest;
+    const h1 = ((d.capital || {}).stats || {}).hibor_1m?.latest;
+    el.textContent = `${fmtNum((bal || 0) / 100, 1)} 億 HKD / ${fmtNum(h1, 2)}%`;
+  } else if (currentMode === "border") {
+    const tot = ((d.immigration || {}).stats || {}).total_crossings?.latest;
+    el.textContent = `${fmtNum(tot)} 人次`;
+  } else if (currentMode === "transit") {
+    const spd = (d.traffic || {}).avg_speed_kmh;
+    const cht = ((d.traffic || {}).tunnels || {})["紅隧 (CHT)"];
+    el.textContent = `${spd ? spd + " km/h" : "--"} / 紅隧 ${cht ? cht + " 分鐘" : "--"}`;
+  } else {
+    const med = ((d.aed || {}).stats || {}).median_min;
+    const tmp = (d.weather || {}).temp_c;
+    el.textContent = `${med !== undefined ? med + " 分鐘" : "--"} / ${tmp !== undefined ? tmp + "°C" : "--"}`;
+  }
+}
+
+// Subtle 3D parallax on Nano Banana centerpiece
+const artifactFrame = document.getElementById("artifactFrame");
+if (artifactFrame && window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+  document.querySelector(".hero-stage")?.addEventListener("mousemove", e => {
+    const r = artifactFrame.getBoundingClientRect();
+    const dx = ((e.clientX - (r.left + r.width / 2)) / window.innerWidth) * 14;
+    const dy = ((e.clientY - (r.top + r.height / 2)) / window.innerHeight) * 14;
+    artifactFrame.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+  });
+}
+
+function syncAtlas() {
+  if (latestMap) {
+    document.getElementById("liveAtlas").contentWindow.postMessage({ type: "hk-pulse-map", map: latestMap }, location.origin);
+  }
+}
+document.getElementById("liveAtlas").addEventListener("load", syncAtlas);
+
+function setAtlasFilter(kind) {
+  ["All", "Hospital", "Port", "Tunnel"].forEach(k => {
+    const b = document.getElementById("btnFilter" + k);
+    if (b) b.classList.toggle("active-tab", k.toLowerCase() === kind);
+  });
+  const frame = document.getElementById("liveAtlas");
+  const doc = frame && frame.contentDocument;
+  const sel = doc && doc.getElementById("layer");
+  if (sel) {
+    sel.value = kind;
+    sel.dispatchEvent(new Event("change"));
+  }
+}
+
+function resetAtlasView() {
+  const frame = document.getElementById("liveAtlas");
+  const doc = frame && frame.contentDocument;
+  const btn = doc && doc.getElementById("reset");
+  if (btn) btn.click();
+}
 
 const historyState = {
   window: "90d",
@@ -631,7 +1144,6 @@ const historyState = {
   playing: false,
   timerId: null,
 };
-
 
 const replayLinePlugin = {
   id: "replayLine",
@@ -649,7 +1161,7 @@ const replayLinePlugin = {
     ctx.lineTo(x, bottom);
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "#f3f1ec";
+    ctx.strokeStyle = "#f4f1ea";
     ctx.stroke();
     ctx.restore();
   },
@@ -660,14 +1172,14 @@ function fmtNum(v, dec = 0) {
   return Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 
-/* ---------------------------------------------------------------------------
-   Macro Charts & Historical Replay Logic
---------------------------------------------------------------------------- */
 function updateWindowButtons() {
-  const map = { "30d": "btnWin30d", "90d": "btnWin90d", "1y": "btnWin1y" };
-  Object.entries(map).forEach(([win, id]) => {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle("active-tab", !historyState.customActive && historyState.window === win);
+  const map = { "30d": "30d", "90d": "90d", "1y": "1y" };
+  Object.keys(map).forEach(win => {
+    const el1 = document.getElementById("btnWin" + win);
+    const el2 = document.getElementById("labWin" + win);
+    const active = !historyState.customActive && historyState.window === win;
+    if (el1) el1.classList.toggle("active-tab", active);
+    if (el2) el2.classList.toggle("active-tab", active);
   });
 }
 
@@ -712,40 +1224,27 @@ function renderMacroCharts(cap, imm, rangeLabel) {
             data: (cap.aggregate_balance_hkd_m || []).map(x => Number((x / 100).toFixed(2))),
             borderColor: "#2dd4bf",
             backgroundColor: "rgba(45,212,191,0.12)",
-            fill: true,
-            tension: 0.25,
-            pointRadius: 0,
-            pointHoverRadius: 4,
-            yAxisID: "y",
+            fill: true, tension: 0.25, pointRadius: 0, pointHoverRadius: 4, yAxisID: "y",
           },
           {
             label: "1M HIBOR (%)",
             data: cap.hibor_1m || [],
             borderColor: "#f59e0b",
-            borderDash: [4, 3],
-            tension: 0.25,
-            pointRadius: 0,
-            pointHoverRadius: 4,
-            yAxisID: "y1",
+            borderDash: [4, 3], tension: 0.25, pointRadius: 0, pointHoverRadius: 4, yAxisID: "y1",
           },
         ],
       },
       options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
+        responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
         onClick(_evt, elements) {
           if (elements && elements.length > 0 && cap.dates && cap.dates[elements[0].index]) {
             jumpReplayToDate(cap.dates[elements[0].index]);
           }
         },
-        plugins: {
-          legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } },
-          replayLine: { activeIndex: -1 },
-        },
+        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } }, replayLine: { activeIndex: -1 } },
         scales: {
-          x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
-          y: { position: "left", ticks: { color: "#2dd4bf" }, grid: { color: "rgba(243,241,236,0.06)" } },
+          x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(244,241,234,0.06)" } },
+          y: { position: "left", ticks: { color: "#2dd4bf" }, grid: { color: "rgba(244,241,234,0.06)" } },
           y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } },
         },
       },
@@ -774,30 +1273,21 @@ function renderMacroCharts(cap, imm, rangeLabel) {
           {
             label: "訪客總入境",
             data: imm.visitor_inflow || [],
-            type: "line",
-            borderColor: "#2dd4bf",
-            tension: 0.25,
-            pointRadius: 0,
-            pointHoverRadius: 4,
+            type: "line", borderColor: "#2dd4bf", tension: 0.25, pointRadius: 0, pointHoverRadius: 4,
           },
         ],
       },
       options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
+        responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
         onClick(_evt, elements) {
           if (elements && elements.length > 0 && imm.dates && imm.dates[elements[0].index]) {
             jumpReplayToDate(imm.dates[elements[0].index]);
           }
         },
-        plugins: {
-          legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } },
-          replayLine: { activeIndex: -1 },
-        },
+        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } }, replayLine: { activeIndex: -1 } },
         scales: {
-          x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(243,241,236,0.06)" } },
-          y: { ticks: { color: "#9aa4b5" }, grid: { color: "rgba(243,241,236,0.06)" } },
+          x: { ticks: { color: "#64748b", maxTicksLimit: 8 }, grid: { color: "rgba(244,241,234,0.06)" } },
+          y: { ticks: { color: "#9aa4b5" }, grid: { color: "rgba(244,241,234,0.06)" } },
         },
       },
     });
@@ -831,18 +1321,13 @@ function renderReplayAt(idx) {
 
   const cap = historyState.capData || {};
   const imm = historyState.immData || {};
-
   const capIdx = findIndexAtOrBefore(cap.dates || [], targetDate);
   const immIdx = findIndexAtOrBefore(imm.dates || [], targetDate);
 
   const noteParts = [];
-  if (capIdx >= 0 && cap.dates[capIdx] !== targetDate) {
-    noteParts.push(`金管局採 ${cap.dates[capIdx].slice(5)} 交易日`);
-  }
-  if (immIdx >= 0 && imm.dates[immIdx] !== targetDate) {
-    noteParts.push(`入境處截至 ${imm.dates[immIdx].slice(5)}`);
-  }
-  document.getElementById("rpDateNote").textContent = noteParts.length ? noteParts.join(" · ") : "金管局與入境處同日數據";
+  if (capIdx >= 0 && cap.dates[capIdx] !== targetDate) noteParts.push(`金管局採 ${cap.dates[capIdx].slice(5)} 交易日`);
+  if (immIdx >= 0 && imm.dates[immIdx] !== targetDate) noteParts.push(`入境處截至 ${imm.dates[immIdx].slice(5)}`);
+  document.getElementById("rpDateNote").textContent = noteParts.length ? noteParts.join(" / ") : "金管局與入境處同日數據";
 
   if (capIdx >= 0) {
     const bal = (cap.aggregate_balance_hkd_m || [])[capIdx];
@@ -867,7 +1352,7 @@ function renderReplayAt(idx) {
     const dayPorts = (imm.daily_top_ports || {})[immDate] || (immDate === imm.latest_date ? (imm.top_ports || []) : []);
     if (dayPorts.length) {
       document.getElementById("rpPortsVal").textContent = `${dayPorts[0].port} ${fmtNum(dayPorts[0].total)}`;
-      document.getElementById("rpPortsSub").textContent = dayPorts.slice(1, 3).map(p => `${p.port} ${fmtNum(p.total)}`).join(" · ") || "--";
+      document.getElementById("rpPortsSub").textContent = dayPorts.slice(1, 3).map(p => `${p.port} ${fmtNum(p.total)}`).join(" / ") || "--";
     } else {
       document.getElementById("rpPortsVal").textContent = "--";
       document.getElementById("rpPortsSub").textContent = "--";
@@ -889,42 +1374,23 @@ function renderReplayAt(idx) {
   }
 }
 
-function onReplayScrub(val) {
-  stopReplay();
-  historyState.userScrubbed = true;
-  renderReplayAt(Number(val));
-}
-
+function onReplayScrub(val) { stopReplay(); historyState.userScrubbed = true; renderReplayAt(Number(val)); }
 function stopReplay() {
-  if (historyState.timerId) {
-    clearInterval(historyState.timerId);
-    historyState.timerId = null;
-  }
+  if (historyState.timerId) { clearInterval(historyState.timerId); historyState.timerId = null; }
   historyState.playing = false;
   const btn = document.getElementById("btnReplayPlay");
   if (btn) btn.textContent = "自動回放";
 }
-
 function toggleReplay() {
-  if (historyState.playing) {
-    stopReplay();
-    return;
-  }
+  if (historyState.playing) { stopReplay(); return; }
   if (!historyState.timelineDates.length) return;
   historyState.playing = true;
   historyState.userScrubbed = true;
   document.getElementById("btnReplayPlay").textContent = "暫停回放";
-
-  if (historyState.replayIndex >= historyState.timelineDates.length - 1 || historyState.replayIndex < 0) {
-    renderReplayAt(0);
-  }
-
+  if (historyState.replayIndex >= historyState.timelineDates.length - 1 || historyState.replayIndex < 0) renderReplayAt(0);
   historyState.timerId = setInterval(() => {
     const next = historyState.replayIndex + 1;
-    if (next >= historyState.timelineDates.length) {
-      stopReplay();
-      return;
-    }
+    if (next >= historyState.timelineDates.length) { stopReplay(); return; }
     renderReplayAt(next);
   }, 220);
 }
@@ -932,37 +1398,25 @@ function toggleReplay() {
 function hydrateHistoryState(cap, imm, rangeMeta) {
   historyState.capData = cap;
   historyState.immData = imm;
-
   const dateSet = new Set([...(imm.dates || []), ...(cap.dates || [])]);
   historyState.timelineDates = Array.from(dateSet).sort();
-
   const slider = document.getElementById("replaySlider");
   const maxIdx = Math.max(0, historyState.timelineDates.length - 1);
   slider.max = String(maxIdx);
 
   if (rangeMeta) {
-    const startInput = document.getElementById("histStart");
-    const endInput = document.getElementById("histEnd");
-    if (rangeMeta.available_min_date) {
-      startInput.min = rangeMeta.available_min_date;
-      endInput.min = rangeMeta.available_min_date;
-    }
-    if (rangeMeta.available_max_date) {
-      startInput.max = rangeMeta.available_max_date;
-      endInput.max = rangeMeta.available_max_date;
-    }
-    if (rangeMeta.start) startInput.value = rangeMeta.start;
-    if (rangeMeta.end) endInput.value = rangeMeta.end;
+    const sIn = document.getElementById("histStart");
+    const eIn = document.getElementById("histEnd");
+    if (rangeMeta.available_min_date) { sIn.min = rangeMeta.available_min_date; eIn.min = rangeMeta.available_min_date; }
+    if (rangeMeta.available_max_date) { sIn.max = rangeMeta.available_max_date; eIn.max = rangeMeta.available_max_date; }
+    if (rangeMeta.start) sIn.value = rangeMeta.start;
+    if (rangeMeta.end) eIn.value = rangeMeta.end;
   }
 
   let rangeLabel = "近 90 日";
-  if (historyState.customActive && rangeMeta) {
-    rangeLabel = `${rangeMeta.start} 至 ${rangeMeta.end}`;
-  } else if (historyState.window === "30d") {
-    rangeLabel = "近 30 日";
-  } else if (historyState.window === "1y") {
-    rangeLabel = "近 1 年";
-  }
+  if (historyState.customActive && rangeMeta) rangeLabel = `${rangeMeta.start} 至 ${rangeMeta.end}`;
+  else if (historyState.window === "30d") rangeLabel = "近 30 日";
+  else if (historyState.window === "1y") rangeLabel = "近 1 年";
 
   updateWindowButtons();
   renderMacroCharts(cap, imm, rangeLabel);
@@ -975,7 +1429,6 @@ async function loadHistory(windowKey, customStart = null, customEnd = null) {
     const params = new URLSearchParams({ window: windowKey });
     if (customStart) params.set("start", customStart);
     if (customEnd) params.set("end", customEnd);
-
     const res = await fetch(`/api/history?${params.toString()}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -993,7 +1446,6 @@ function selectHistoryWindow(win) {
   historyState.end = null;
   loadHistory(win);
 }
-
 function applyCustomDateRange() {
   const s = document.getElementById("histStart").value;
   const e = document.getElementById("histEnd").value;
@@ -1004,30 +1456,30 @@ function applyCustomDateRange() {
   historyState.end = e || null;
   loadHistory("custom", historyState.start, historyState.end);
 }
+function resetHistoryToLive() { selectHistoryWindow("90d"); }
 
-function resetHistoryToLive() {
-  selectHistoryWindow("90d");
-}
-
-/* ---------------------------------------------------------------------------
-   Live Observatory Snapshot
---------------------------------------------------------------------------- */
 async function loadSnapshot() {
   try {
     const res = await fetch("/api/snapshot");
     const data = await res.json();
+    latestSnapshot = data;
     latestMap = data.map;
     document.getElementById("updatedAt").textContent = "更新於 " + (data.generated_at_hk || "");
     syncAtlas();
+    updateHeroReadout();
 
-    // Z-Score Strip
-    document.getElementById("zSignals").innerHTML = (data.z_signals || []).map(s => {
+    // Nav anomaly counter + PULSE LAB Z-Signals
+    const zList = data.z_signals || [];
+    const anomCount = zList.filter(s => Math.abs(Number(s.z) || 0) >= 2).length;
+    document.getElementById("navAnomalyPill").textContent = anomCount > 0 ? `${anomCount} 項異常` : "常態運行";
+
+    document.getElementById("zSignals").innerHTML = zList.map(s => {
       const az = Math.abs(Number(s.z) || 0);
-      const cls = az >= 2 ? "is-alert" : (az >= 1 ? "is-warn" : "is-normal");
+      const cls = az >= 2 ? "is-alert" : "";
       return `
-        <div class="z-item ${cls}">
-          <div><div class="z-name">${s.name}</div><div class="z-status">${s.status}</div></div>
-          <div class="z-val">Z=${s.z >= 0 ? "+" : ""}${s.z}</div>
+        <div class="z-mini-row ${cls}">
+          <span>${s.name}</span>
+          <span class="mono" style="font-weight:700">Z=${s.z >= 0 ? "+" : ""}${s.z}</span>
         </div>
       `;
     }).join("");
@@ -1046,7 +1498,7 @@ async function loadSnapshot() {
       document.getElementById("hiborOn").textContent = fmtNum(hon.latest, 2) + "%";
     }
 
-    // Immigration KPI & Live Port Table
+    // Immigration KPI & Port Table
     const imm = data.immigration || {};
     const iStats = imm.stats || {};
     if (imm.ok) {
@@ -1064,11 +1516,10 @@ async function loadSnapshot() {
       document.getElementById("portList").innerHTML = (imm.top_ports || []).map(p => {
         const q = qMap[p.port];
         const qTag = q ? `<span style="color:var(--accent);font-size:0.75rem;margin-left:6px">入:${q.arr_queue} 出:${q.dep_queue}</span>` : "";
-        return `<div class="list-row"><span>${p.port}${qTag}</span><span class="timestamp">${fmtNum(p.total)} 人</span></div>`;
+        return `<div class="list-row"><span>${p.port}${qTag}</span><span class="mono">${fmtNum(p.total)} 人</span></div>`;
       }).join("");
     }
 
-    // Hydrate charts only if user has not switched to a custom historical range or scrubbed/replayed
     if (!historyState.customActive && historyState.window === "90d" && !historyState.userScrubbed && !historyState.playing) {
       if (!historyState.capData) {
         hydrateHistoryState(cap, imm, null);
@@ -1085,8 +1536,8 @@ async function loadSnapshot() {
     document.getElementById("chtEta").textContent = tun["紅隧 (CHT)"] ? `${tun["紅隧 (CHT)"]}m` : "--";
     document.getElementById("ehtEta").textContent = tun["東隧 (EHT)"] ? `${tun["東隧 (EHT)"]}m` : "--";
     document.getElementById("whtEta").textContent = tun["西隧 (WHT)"] ? `${tun["西隧 (WHT)"]}m` : "--";
-    document.getElementById("corridorList").innerHTML = (tr.corridors || []).map(c => `<div class="list-row"><span>${c.name}</span><span class="timestamp">${c.speed_text || "--"} (${c.eta || "--"})</span></div>`).join("");
-    document.getElementById("mtrList").innerHTML = (tr.mtr || []).map(m => `<div class="list-row" style="padding:4px 8px;background:var(--surface-elevated);border-radius:6px;border-bottom:none"><span>${m.label}</span><span class="timestamp">${m.next_up_min ?? "-"}/${m.next_down_min ?? "-"}m</span></div>`).join("");
+    document.getElementById("corridorList").innerHTML = (tr.corridors || []).map(c => `<div class="list-row"><span>${c.name}</span><span class="mono">${c.speed_text || "--"} (${c.eta || "--"})</span></div>`).join("");
+    document.getElementById("mtrList").innerHTML = (tr.mtr || []).map(m => `<div class="list-row" style="padding:5px 8px;background:var(--dark-elevated);border-radius:6px;border-bottom:none"><span>${m.label}</span><span class="mono">${m.next_up_min ?? "-"}/${m.next_down_min ?? "-"}m</span></div>`).join("");
 
     // Weather & AED
     const wx = data.weather || {};
@@ -1103,7 +1554,7 @@ async function loadSnapshot() {
     document.getElementById("aedList").innerHTML = (aed.hospitals || []).map(h => {
       const m = h.minutes || 0;
       const col = m >= 240 ? "var(--danger)" : (m >= 120 ? "var(--warn)" : "var(--accent)");
-      return `<div class="list-row"><span>${h.name}</span><span class="timestamp" style="color:${col};font-weight:600">${h.t45p50 || "--"}</span></div>`;
+      return `<div class="list-row"><span>${h.name}</span><span class="mono" style="color:${col};font-weight:600">${h.t45p50 || "--"}</span></div>`;
     }).join("");
   } catch (err) {
     console.error("Snapshot error:", err);
